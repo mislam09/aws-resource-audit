@@ -1,0 +1,180 @@
+AWS Resource Audit  account 123456789012
+2026-12-23 18:20 UTC  54 resources in us-east-1, us-west-2
+
+FAILED  4 items at or above high severity
+
+Changes since 2026-12-23 18:20 UTC  2 high, 2 medium, 3 low
+  HIGH    app (sg-c4ad338c9448b25ef)  ec2/security-group  us-east-1
+          Changed ingress  [resource-changed]
+          - ingress: added tcp 22 from 0.0.0.0/0 (open to the internet)
+  HIGH    demo-example-exports  s3/bucket  us-east-1
+          Changed public_access_block  [resource-changed]
+          - public_access_block: removed block_public_acls, block_public_policy, ignore_public_acls,
+            restrict_public_buckets (guards against public access are off)
+  MEDIUM  model-test (i-7711ef69f6f70de14)  ec2/instance  us-east-1
+          Added  [resource-added]
+          - imds_tokens: optional (metadata service v1 is allowed)
+  MEDIUM  main  rds/db-instance  us-east-1
+          Changed backup_retention_days, deletion_protection  [resource-changed]
+          - backup_retention_days: 14 -> 1 (backups are kept for less time)
+          - deletion_protection: true -> false (deletion protection is off)
+  LOW     api-1 (i-0ffc3ea570c12a4a5)  ec2/instance  us-east-1
+          Changed instance_type  [resource-changed]
+          - instance_type: t3.medium -> t3.xlarge
+  LOW     resize  lambda/function  us-east-1
+          Changed environment_names, memory_mib  [resource-changed]
+          - environment_names: added DEBUG
+          - memory_mib: 512 -> 1024
+  LOW     app/requests  logs/log-group  us-east-1
+          Removed  [resource-removed]
+          Next: If nobody expected this, look the resource up in CloudTrail to see who did it and
+                when.
+  Not counted as a change: ec2/instance in auto-scaling-group web, us-east-1: 2 before, 2 now (1
+  added, 1 removed).
+  Not counted as a change: instance-attached ec2/network-interface, us-east-1: 6 before, 8 now (2
+  added, 0 removed).
+  Not counted as a change: instance-attached ec2/volume, us-east-1: 6 before, 7 now (2 added, 1
+  removed).
+
+Drift from Terraform  2 high, 2 medium, 10 low
+  11 of 17 supported resources match Terraform.
+  HIGH    aws_security_group.app  ec2/security-group  us-east-1
+          Differs from Terraform in ingress  [drift-changed]
+          app (sg-c4ad338c9448b25ef)
+          - ingress: only deployed: tcp 22 from 0.0.0.0/0 (open to the internet)
+  HIGH    aws_s3_bucket.data["exports"]  s3/bucket  us-east-1
+          Differs from Terraform in public_access_block  [drift-changed]
+          demo-example-exports
+          - public_access_block: only in Terraform: block_public_acls, block_public_policy,
+            ignore_public_acls, restrict_public_buckets (guards against public access are off)
+  MEDIUM  aws_db_instance.main  rds/db-instance  us-east-1
+          Differs from Terraform in backup_retention_days, deletion_protection  [drift-changed]
+          main
+          - backup_retention_days: Terraform has 14, deployed is 1 (backups are kept for less time)
+          - deletion_protection: Terraform has true, deployed is false (deletion protection is off)
+          Next: Run 'terraform plan'. Apply it to restore the recorded settings, or change the
+                configuration to keep the deployed ones.
+  MEDIUM  aws_cloudwatch_log_group.app  logs/log-group  us-east-1
+          In Terraform state but not deployed  [drift-missing]
+          app/requests
+          Next: Find out who deleted it. 'terraform apply' would create it again; 'terraform state
+                rm' accepts the deletion.
+  LOW     module.worker["api"].aws_instance.this[1]  ec2/instance  us-east-1
+          Differs from Terraform in instance_type  [drift-changed]
+          api-1 (i-0ffc3ea570c12a4a5)
+          - instance_type: Terraform has t3.medium, deployed is t3.xlarge
+  LOW     aws_lambda_function.resize  lambda/function  us-east-1
+          Differs from Terraform in environment_names, memory_mib  [drift-changed]
+          resize
+          - environment_names: only deployed: DEBUG
+          - memory_mib: Terraform has 512, deployed is 1024
+          Next: Run 'terraform plan'. Apply it to restore the recorded settings, or change the
+                configuration to keep the deployed ones.
+  LOW     eipalloc-7f06dec9a35a4de2c  ec2/elastic-ip  us-east-1
+          Deployed but in none of the given Terraform states  [drift-unmanaged]
+  LOW     model-test (i-7711ef69f6f70de14)  ec2/instance  us-east-1
+          Deployed but in none of the given Terraform states  [drift-unmanaged]
+  LOW     bastion-old (i-e2f20c825311df207)  ec2/instance  us-east-1
+          Deployed but in none of the given Terraform states  [drift-unmanaged]
+  LOW     launch-wizard-3 (sg-05d0ec364412cd01e)  ec2/security-group  us-east-1
+          Deployed but in none of the given Terraform states  [drift-unmanaged]
+  LOW     vol-93a819dc8b7ac5fb2  ec2/volume  us-east-1
+          Deployed but in none of the given Terraform states  [drift-unmanaged]
+  LOW     vol-9fce1405536a69331  ec2/volume  us-west-2
+          Deployed but in none of the given Terraform states  [drift-unmanaged]
+  LOW     staging  elb/load-balancer  us-east-1
+          Deployed but in none of the given Terraform states  [drift-unmanaged]
+  LOW     staging  elb/target-group  us-east-1
+          Deployed but in none of the given Terraform states  [drift-unmanaged]
+          Next: Import it, delete it, or pass the state file of the stack that owns it.
+  In the state, but of a type that is not compared: aws_autoscaling_group (1), aws_db_subnet_group
+  (1), aws_iam_role (1), aws_internet_gateway (1), aws_launch_template (1), aws_lb_listener (1),
+  aws_lb_target_group_attachment (2), aws_route_table (2), aws_subnet (4), aws_volume_attachment
+  (1), aws_vpc (1).
+
+Unused and orphaned resources  5 medium, 3 low
+  MEDIUM  snap-d42327149c4603de1  ec2/snapshot  us-east-1
+          Snapshot outlived its image  [snapshot-orphaned, high confidence]
+          - It was made for ami-f03a3f255e8956e06, which has been deregistered
+          - The source volume was 15 GiB, which is the most the snapshot can hold
+          Next: Delete it. Without the image it can only be used to create a volume.
+  MEDIUM  eipalloc-7f06dec9a35a4de2c  ec2/elastic-ip  us-east-1
+          Elastic IP is not in use  [elastic-ip-unassociated, medium confidence]
+          - 127.22.231.57 is associated with nothing
+          - It was already unassociated in the baseline of 2026-12-23
+          Next: Check that no DNS record or partner allow-list names the address, then release it. A
+                released address cannot normally be recovered.
+  MEDIUM  staging  elb/load-balancer  us-east-1
+          Load balancer has nothing behind it  [load-balancer-idle, medium confidence]
+          - No target is registered in any of its target groups
+          - Created 2026-09-19
+          Next: Check that no service scaled to zero registers here, and that no DNS record points
+                to it, then delete it.
+  MEDIUM  vol-93a819dc8b7ac5fb2  ec2/volume  us-east-1
+          Volume is not attached to an instance  [volume-unattached, medium confidence]
+          - Attached to nothing
+          - Created 210 days ago; AWS does not record when it was last attached
+          - It was already unattached in the baseline of 2026-12-23
+          - 200 GiB gp3
+  MEDIUM  vol-9fce1405536a69331  ec2/volume  us-west-2
+          Volume is not attached to an instance  [volume-unattached, medium confidence]
+          - Attached to nothing
+          - Created 210 days ago; AWS does not record when it was last attached
+          - It was already unattached in the baseline of 2026-12-23
+          - 40 GiB gp2
+          Next: Check its tags and source snapshot for an owner. Take a final snapshot, then delete
+                the volume.
+  LOW     /aws/lambda/thumbnail-v1  logs/log-group  us-east-1
+          Log group outlived its function  [log-group-orphaned, medium confidence]
+          - No function in the region logs to it, and thumbnail-v1 does not exist
+          - It stores 0.0 MiB and never expires them
+          Next: Delete it, or set a retention period if the logs must be kept.
+  LOW     launch-wizard-3 (sg-05d0ec364412cd01e)  ec2/security-group  us-east-1
+          Security group is not in use  [security-group-unused, medium confidence]
+          - No network interface, launch template, load balancer, database or function uses it
+          Next: Check for ECS services scaled to zero, older launch template versions, and rules in
+                peered VPCs, then delete it.
+  LOW     snap-f1c50a05efb34e358  ec2/snapshot  us-east-1
+          Snapshot is older than the retention limit  [snapshot-old, medium confidence]
+          - Created 210 days ago; the limit is 180 days
+          - No image uses it, and no backup policy manages it
+          - The source volume was 200 GiB, which is the most the snapshot can hold
+          Next: Delete it if newer snapshots of the volume cover the same need.
+
+Tags  16 low
+  model-test (i-7711ef69f6f70de14)  ec2/instance  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  bastion-old (i-e2f20c825311df207)  ec2/instance  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  eipalloc-7f06dec9a35a4de2c  ec2/elastic-ip  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  launch-wizard-3 (sg-05d0ec364412cd01e)  ec2/security-group  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  snap-d42327149c4603de1  ec2/snapshot  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  snap-f1c50a05efb34e358  ec2/snapshot  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  vol-06586f4a1fdfe1efa  ec2/volume  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  vol-83c039349161cfa19  ec2/volume  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  vol-93a819dc8b7ac5fb2  ec2/volume  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  vol-9dbd67bbd3d96719c  ec2/volume  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  vol-ae25872ea91f0cabc  ec2/volume  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  staging  elb/load-balancer  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  staging  elb/target-group  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  demo-example-assets  s3/bucket  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  demo-example-exports  s3/bucket  us-east-1
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+  vol-9fce1405536a69331  ec2/volume  us-west-2
+          Required tag 'Owner' is missing; Required tag 'Environment' is missing
+
+Suppressed
+  - instance-stopped on bastion-old (i-e2f20c825311df207): Started by hand when the VPN is down
+    (expires: never)

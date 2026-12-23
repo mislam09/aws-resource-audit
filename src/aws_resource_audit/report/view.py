@@ -91,25 +91,31 @@ def _value(value: Any) -> str:
     if isinstance(value, list):
         return ", ".join(_value(v) for v in value)
     if isinstance(value, dict):
-        if "source" in value and "protocol" in value:
-            return rule_text(value)
         if value.keys() == {"destination", "target"}:
             return f"{value['destination']} to {value['target']}"
         return json.dumps(value, sort_keys=True)
     return str(value)
 
 
+def _setting(path: str, value: Any) -> str:
+    # Each security group rule is a difference of its own.
+    if path in ("ingress", "egress") and isinstance(value, dict):
+        return rule_text(value, path)
+    return _value(value)
+
+
 def _difference(item: Difference, gained: str, lost: str, arrow: str) -> str:
-    collection = isinstance(item.before or item.after, list) or item.path in ("ingress", "egress")
-    if collection:
+    before, after = item.before, item.after
+    one_of_many = isinstance(before or after, list) or item.path in ("ingress", "egress")
+    if one_of_many:
         parts = []
-        if item.after is not None:
-            parts.append(f"{gained} {_value(item.after)}")
-        if item.before is not None:
-            parts.append(f"{lost} {_value(item.before)}")
+        if after is not None:
+            parts.append(f"{gained} {_setting(item.path, after)}")
+        if before is not None:
+            parts.append(f"{lost} {_setting(item.path, before)}")
         text = f"{item.path}: {'; '.join(parts)}"
     else:
-        text = f"{item.path}: {arrow.format(_value(item.before), _value(item.after))}"
+        text = f"{item.path}: {arrow.format(_value(before), _value(after))}"
     return f"{text} ({item.rating.note})" if item.rating.note else text
 
 
@@ -128,7 +134,7 @@ def _entry(item: Item, currency: str) -> Entry:
     if isinstance(item, Change):
         created = item.rule == "resource-added"
         points = tuple(
-            f"{d.path}: {_value(d.after)} ({d.rating.note})"
+            f"{d.path}: {_setting(d.path, d.after)} ({d.rating.note})"
             if created
             else _difference(d, "added", "removed", "{} -> {}")
             for d in item.details

@@ -85,7 +85,7 @@ def rule_key(item: Mapping[str, Any]) -> tuple[Any, ...]:
     return (item["protocol"], item["from_port"], item["to_port"], item["source"])
 
 
-def rule_text(item: Mapping[str, Any]) -> str:
+def rule_text(item: Mapping[str, Any], direction: str) -> str:
     if item["protocol"] == "-1":
         what = "all traffic"
     elif item["from_port"] is None:
@@ -94,7 +94,7 @@ def rule_text(item: Mapping[str, Any]) -> str:
         what = f"{item['protocol']} {item['from_port']}"
     else:
         what = f"{item['protocol']} {item['from_port']}-{item['to_port']}"
-    return f"{what} {item['source']}"
+    return f"{what} {'from' if direction == 'ingress' else 'to'} {item['source']}"
 
 
 def sorted_rules(rules: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:

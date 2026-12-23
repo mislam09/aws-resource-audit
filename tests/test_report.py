@@ -2,20 +2,25 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date
+from dataclasses import replace
+from datetime import date, timedelta
 from html.parser import HTMLParser
+from pathlib import Path
 
 import pytest
-from builders import NOW, resource, snapshot
+from builders import NOW, resource, security_group, snapshot, tcp
 
 from aws_resource_audit.audit import Outcome, Report, build_report
+from aws_resource_audit.cli import main
 from aws_resource_audit.config import Config, Suppression
 from aws_resource_audit.model import Severity, Status
 from aws_resource_audit.report.document import render_json
 from aws_resource_audit.report.html import render_html
 from aws_resource_audit.report.markdown import render_markdown
 from aws_resource_audit.report.terminal import render_terminal
+from aws_resource_audit.terraform.state import StateResource
 
+ROOT = Path(__file__).parent.parent
 TODAY = NOW.date()
 HOSTILE = "<script>alert(1)</script>|[x](http://evil.example)`\n# heading \x1b[2J\u202e"
 
@@ -74,6 +79,23 @@ def test_an_analysis_that_was_not_run_is_absent_rather_than_empty():
     assert body["findings"] == []
     assert body["drift"] is None
     assert "Terraform" not in render_markdown(report())
+
+
+def test_rules_and_sensitive_values_read_as_sentences():
+    before = snapshot(security_group("sg-1"), captured_at=NOW - timedelta(days=1))
+    after = snapshot(
+        security_group("sg-1", [tcp(22, "0.0.0.0/0")]),
+        security_group("sg-2", [tcp(3389, "::/0")]),
+    )
+    group = {"id": "sg-1", "arn": after.resources[0].arn, "ingress": []}
+    state = [StateResource("aws_security_group.a", "aws_security_group", group, frozenset())]
+    hidden = replace(state[0], sensitive=frozenset({"ingress"}))
+    text = render_terminal(build_report(after, Config(), TODAY, before, state))
+    assert "ingress: added tcp 22 from 0.0.0.0/0 (open to the internet)" in text
+    assert "ingress: tcp 3389 from ::/0 (open to the internet)" in text
+    assert "ingress: only deployed: tcp 22 from 0.0.0.0/0" in text
+    text = render_terminal(build_report(after, Config(), TODAY, before, [hidden]))
+    assert "only deployed: (sensitive); only in Terraform: (sensitive)" in text
 
 
 # --- Suppressions
@@ -165,3 +187,22 @@ def test_markdown_is_capped_for_the_job_summary():
     text = render_markdown(report(*many))
     assert len(text.encode()) < 1024 * 1024
     assert "2950 more in the HTML and JSON reports" in text
+
+
+@pytest.mark.parametrize("name", ["report.html", "report.md", "report.txt"])
+def test_the_published_sample_is_what_the_tool_prints(name, tmp_path, capsys, monkeypatch):
+    """Regenerate it with the command in docs/sample-report/README.md."""
+    monkeypatch.setenv("COLUMNS", "100")
+    recorded = ROOT / "demo" / "captured"
+    main(
+        [
+            "audit",
+            f"--config={ROOT / 'demo' / 'audit.yml'}",
+            f"--snapshot={recorded / 'current.json'}",
+            f"--baseline={recorded / 'baseline.json'}",
+            f"--terraform-state={recorded / 'terraform.tfstate'}",
+            f"--output-dir={tmp_path}",
+        ]
+    )
+    (tmp_path / "report.txt").write_text(capsys.readouterr().out)
+    assert (ROOT / "docs" / "sample-report" / name).read_text() == (tmp_path / name).read_text()

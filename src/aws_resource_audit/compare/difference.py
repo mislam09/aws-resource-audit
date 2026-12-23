@@ -76,7 +76,7 @@ def _compare_rules(
     for key in old.keys() & new.keys():
         if old[key]["description"] != new[key]["description"]:
             yield (
-                f"{path}[{rule_text(old[key])}].description",
+                f"{path}[{rule_text(old[key], path)}].description",
                 old[key]["description"],
                 new[key]["description"],
             )
@@ -139,7 +139,7 @@ def _rate_routes(_: Any, after: Any) -> Rating:
 def _rate_public_access(before: Any, after: Any) -> Rating:
     # Lists arrive as what was lost and what was gained; a new bucket has no "before".
     if before or not after:
-        return Rating(Severity.HIGH, "nothing stops it from being made public", risky=True)
+        return Rating(Severity.HIGH, "guards against public access are off", risky=True)
     return Rating(Severity.LOW)
 
 
