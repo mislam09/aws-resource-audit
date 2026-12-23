@@ -475,12 +475,8 @@ def _old_snapshot(
     )
 
 
-def _answers_by_itself(balancer: Resource) -> bool:
-    """Whether every default action is a redirect or a fixed response, which need no targets.
-
-    The other rules of a listener are not read, but a target group names the balancers whose rules
-    forward to it.
-    """
+def _answers_by_default(balancer: Resource) -> bool:
+    """Whether every listener's default is a redirect or a fixed response, which need no target."""
     return all(
         {"redirect", "fixed-response"} & set(item["default_actions"])
         for item in balancer.config["listeners"]
@@ -504,14 +500,15 @@ def idle_load_balancers(region: Region) -> Iterator[Finding | NotEvaluated]:
                 Subject.of(balancer),
             )
             continue
-        alone = _answers_by_itself(balancer)
         if not balancer.config["listeners"]:
             evidence = ["It has no listeners, so it accepts no connections"]
-        elif (alone and not groups) or any(g.observed["targets"]["registered"] for g in groups):
+        elif not groups or any(g.observed["targets"]["registered"] for g in groups):
+            # A target group names every balancer with a rule that forwards to it. With no group,
+            # there are only redirects and fixed responses.
             continue
         else:
             evidence = ["No target is registered in any of its target groups"]
-            if alone:
+            if _answers_by_default(balancer):
                 evidence.append("By default it only redirects or returns a fixed response")
         yield _idle_balancer(region, balancer, evidence)
 

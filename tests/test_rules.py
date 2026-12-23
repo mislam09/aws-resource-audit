@@ -384,6 +384,12 @@ def test_balancer_without_targets_is_idle(listeners):
     assert len(found(snapshot(lb, target_group(0, lb)), "load-balancer-idle")) == 1
 
 
+def test_an_idle_balancer_that_still_answers_by_default_is_described_as_that():
+    lb = balancer(["redirect"], ["fixed-response"])
+    (finding,) = found(snapshot(lb, target_group(0, lb)), "load-balancer-idle")
+    assert "By default it only redirects or returns a fixed response" in finding.evidence
+
+
 def test_balancer_with_registered_targets_is_not_idle():
     lb = balancer(["forward"])
     assert found(snapshot(lb, target_group(2, lb)), "load-balancer-idle") == []

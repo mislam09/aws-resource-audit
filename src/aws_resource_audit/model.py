@@ -85,8 +85,8 @@ class Resource:
 
     @property
     def owner_unread(self) -> bool:
-        """Mostly it is the tags that say what manages a resource."""
-        return self.managed_by is None and "tags" in self.unknown
+        """Where tags take a call of their own, only they say what manages a resource."""
+        return "tags" in self.unknown
 
 
 class Status(StrEnum):

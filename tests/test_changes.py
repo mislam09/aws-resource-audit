@@ -138,6 +138,11 @@ LOGS = resource("s3/bucket", "logs")
             snapshot(broken={VOLUME: Status.PARTIAL}),
             True,
         ),
+        (
+            snapshot(LOGS, broken={("s3/bucket", "global"): Status.PARTIAL}),
+            snapshot(broken={("s3/bucket", "global"): Status.PARTIAL}),
+            True,
+        ),
         # Once it can be read, the new bucket is reported with whatever is risky about it.
         (snapshot(), snapshot(replace(LOGS, unknown=("public_access_block",))), True),
         # The older one does not hold it either.
@@ -238,6 +243,9 @@ def test_unread_tags_leave_open_whether_a_new_or_missing_resource_is_churn():
     renewed = [replace(unread, id=i, arn=i, name="web") for i in ("one", "two")]
     (change,) = diff([renewed[0]], [renewed[1]]).changes
     assert change.title.startswith("Replaced one, but its tags could not be read")
+    # A change to a resource is reported whoever owns it.
+    (change,) = diff([unread], [replace(unread, config={"port": 80})]).changes
+    assert change.title == "Changed port"
 
 
 def test_a_change_to_an_autoscaling_instance_is_still_reported():
