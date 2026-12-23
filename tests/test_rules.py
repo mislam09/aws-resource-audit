@@ -282,7 +282,7 @@ def test_a_copy_kept_in_another_region_is_not_orphaned(description):
 def test_an_old_copy_is_reported_as_a_copy(description):
     (finding,) = snapshot_findings(ebs_snapshot(description=description, source="vol-ffffffff"))
     assert (finding.rule, finding.confidence) == ("snapshot-old", Confidence.LOW)
-    assert any("It is a copy" in e for e in finding.evidence)
+    assert any("copy of another snapshot" in e for e in finding.evidence)
     assert "disaster recovery" in finding.next_step
 
 

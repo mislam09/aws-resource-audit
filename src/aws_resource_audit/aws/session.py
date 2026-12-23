@@ -18,7 +18,7 @@ from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError, 
 from botocore.parsers import ResponseParserError
 
 from aws_resource_audit import __version__
-from aws_resource_audit.aws.access import ReadOnlyViolation, guard
+from aws_resource_audit.aws.access import AUDIT_OPERATIONS, ReadOnlyViolation, guard
 from aws_resource_audit.errors import AccessError, AuditError
 from aws_resource_audit.model import Gap
 
@@ -82,10 +82,12 @@ def _check_reply(**event: Any) -> None:
 
     botocore looks for the elements it knows and ignores the rest, so it reads a well-formed
     HTML page as an empty list. Every AWS service sends a request ID, and nothing else does.
+    The calls that fetch credentials are left alone: a wrong answer there fails by itself.
     """
     reply, model = event["response_dict"], event["operation_model"]
     if (
-        reply["status_code"] < 300
+        (model.service_model.service_name, model.name) in AUDIT_OPERATIONS
+        and reply["status_code"] < 300
         and not any(name in reply["headers"] for name in _REQUEST_ID_HEADERS)
         and not _REQUEST_ID_ELEMENT.search(reply["body"])
     ):

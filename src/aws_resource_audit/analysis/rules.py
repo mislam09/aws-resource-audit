@@ -445,7 +445,7 @@ def _old_snapshot(
         or snapshot.config["description"].startswith(_COPY_PREFIX)
     ):
         category, confidence = "unused", Confidence.LOW
-        evidence.append("It is a copy of another snapshot, which somebody made on purpose")
+        evidence.append("It is a copy of another snapshot, which may be a backup kept on purpose")
         next_step = "Check that it is not kept for disaster recovery, then delete it."
     elif source not in volumes:
         category, confidence = "orphaned", Confidence.LOW
