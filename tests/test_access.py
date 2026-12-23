@@ -96,6 +96,8 @@ def test_an_action_missing_from_the_role_becomes_a_gap(aws, monkeypatch):
         # Read-only to AWS, but it returns data the audit has no reason to see.
         ("s3", "get_object", {"Bucket": "logs", "Key": "k"}),
         ("secretsmanager", "get_secret_value", {"SecretId": "s"}),
+        # The name is on the list, but for CloudWatch Logs.
+        ("sns", "list_tags_for_resource", {"ResourceArn": "arn:aws:sns:us-east-1:1:topic"}),
     ],
 )
 def test_other_operations_are_blocked_before_a_request_is_sent(aws, service, method, arguments):
