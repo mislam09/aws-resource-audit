@@ -1,0 +1,192 @@
+"""AWS clients, and the translation of AWS errors into recorded gaps."""
+
+from __future__ import annotations
+
+import re
+import threading
+from collections.abc import Callable, Iterator
+from concurrent.futures import Executor
+from dataclasses import dataclass, field
+from typing import Any
+
+import boto3
+import botocore.session
+from botocore.config import Config
+from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError, ProfileNotFound
+from botocore.parsers import ResponseParserError
+
+from aws_resource_audit import __version__
+from aws_resource_audit.aws.access import guard
+from aws_resource_audit.errors import AuditError
+from aws_resource_audit.model import Gap
+
+# ResponseParserError is raised for a reply that is not from AWS, such as a proxy's error page.
+AwsError = (ClientError, BotoCoreError, ResponseParserError)
+
+_REASONS = {
+    "access-denied": {
+        "AccessDenied",
+        "AccessDeniedException",
+        "AuthorizationError",
+        "UnauthorizedOperation",
+    },
+    "expired-credentials": {"ExpiredToken", "ExpiredTokenException", "RequestExpired"},
+    # A region that is not enabled rejects credentials that work everywhere else.
+    "region-not-enabled": {
+        "AuthFailure",
+        "InvalidClientTokenId",
+        "OptInRequired",
+        "UnrecognizedClientException",
+    },
+    "throttled": {
+        "BandwidthLimitExceeded",
+        "LimitExceededException",
+        "PriorRequestNotComplete",
+        "RequestLimitExceeded",
+        "RequestThrottled",
+        "RequestThrottledException",
+        "SlowDown",
+        "Throttling",
+        "ThrottledException",
+        "ThrottlingException",
+        "TooManyRequestsException",
+    },
+}
+
+
+def error_code(error: Exception) -> str:
+    if isinstance(error, ClientError):
+        return str(error.response.get("Error", {}).get("Code", "Unknown"))
+    return type(error).__name__
+
+
+def _reason(error: Exception) -> str:
+    code = error_code(error)
+    for reason, codes in _REASONS.items():
+        if code in codes:
+            return reason
+    if isinstance(error, ClientError):
+        return "aws-error"
+    if isinstance(error, NoCredentialsError):
+        return "no-credentials"
+    return "unreachable"
+
+
+def _message(error: Exception) -> str:
+    text = str(error)
+    if isinstance(error, ClientError):
+        text = str(error.response.get("Error", {}).get("Message", "")) or text
+    # EC2 appends a kilobyte-long encoded blob, and several services append a request ID that
+    # would make two otherwise equal snapshots differ.
+    text = re.split(r"\s*Encoded authorization failure message", text)[0]
+    text = re.sub(r"\s*\(?Request ?ID:? ?[0-9A-Za-z-]+\)?", "", text, flags=re.IGNORECASE)
+    return text.strip()[:400]
+
+
+def gap_from(error: Exception, operation: str = "", field_name: str = "") -> Gap:
+    if isinstance(error, ClientError):
+        operation = error.operation_name
+    return Gap(
+        operation=operation,
+        reason=_reason(error),
+        code=error_code(error),
+        message=_message(error),
+        field=field_name,
+        resources=1 if field_name else 0,
+    )
+
+
+class Clients:
+    """Creates and caches read-only clients. boto3 clients are thread-safe; sessions are not."""
+
+    def __init__(self, profile: str | None = None, max_attempts: int = 8, connections: int = 10):
+        core = botocore.session.Session(profile=profile)
+        guard(core)
+        self._session = boto3.Session(botocore_session=core)
+        self._config = Config(
+            retries={"mode": "adaptive", "total_max_attempts": max_attempts},
+            connect_timeout=5,
+            read_timeout=30,
+            max_pool_connections=connections,
+            user_agent_extra=f"aws-resource-audit/{__version__}",
+        )
+        self._lock = threading.Lock()
+        self._clients: dict[tuple[str, str], Any] = {}
+
+    def get(self, service: str, region: str) -> Any:
+        with self._lock:
+            key = (service, region)
+            if key not in self._clients:
+                self._clients[key] = self._session.client(
+                    service, region_name=region, config=self._config
+                )
+            return self._clients[key]
+
+
+@dataclass(frozen=True)
+class Identity:
+    account_id: str
+    partition: str
+
+
+def identify(clients: Clients, region: str) -> Identity:
+    """Confirm the credentials work before starting. Failing here means nothing can be read."""
+    try:
+        caller = clients.get("sts", region).get_caller_identity()
+    except AwsError as error:
+        raise AuditError(f"cannot authenticate to AWS: {_message(error)}") from error
+    return Identity(account_id=caller["Account"], partition=caller["Arn"].split(":")[1])
+
+
+def make_clients(profile: str | None, max_attempts: int, connections: int) -> Clients:
+    try:
+        return Clients(profile, max_attempts, connections)
+    except ProfileNotFound as error:
+        raise AuditError(str(error)) from error
+
+
+def enabled_regions(clients: Clients, home: str) -> list[str]:
+    try:
+        found = clients.get("ec2", home).describe_regions()["Regions"]
+    except AwsError as error:
+        raise AuditError(
+            f"cannot list the account's regions ({error_code(error)}): {_message(error)}. "
+            "Name the regions in the configuration instead of using 'all'."
+        ) from error
+    return sorted(r["RegionName"] for r in found)
+
+
+@dataclass
+class Scope:
+    """What a collector needs to read one region, and where it reports what it could not read."""
+
+    clients: Clients
+    identity: Identity
+    region: str
+    regions: tuple[str, ...]
+    details: Executor
+    field_gaps: list[Gap] = field(default_factory=list)
+
+    def client(self, service: str, region: str | None = None) -> Any:
+        return self.clients.get(service, region or self.region)
+
+    def pages(self, service: str, operation: str, key: str, **kwargs: Any) -> Iterator[Any]:
+        """Yield items page by page, so items read before a failure are kept."""
+        paginator = self.client(service).get_paginator(operation)
+        for page in paginator.paginate(**kwargs):
+            yield from page.get(key, [])
+
+    def arn(self, service: str, resource: str) -> str:
+        return (
+            f"arn:{self.identity.partition}:{service}:{self.region}"
+            f":{self.identity.account_id}:{resource}"
+        )
+
+    def read_field(self, unknown: list[str], name: str, call: Callable[[], Any]) -> Any:
+        """Read one extra attribute. On failure, mark it unknown and keep the resource."""
+        try:
+            return call()
+        except AwsError as error:
+            unknown.append(name)
+            self.field_gaps.append(gap_from(error, field_name=name))
+            return None

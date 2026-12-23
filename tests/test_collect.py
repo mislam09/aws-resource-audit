@@ -1,0 +1,264 @@
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
+
+import boto3
+import pytest
+from botocore.awsrequest import AWSResponse
+from botocore.exceptions import ClientError, EndpointConnectionError
+from botocore.parsers import ResponseParserError
+from freezegun import freeze_time
+from inventory import seed_everything
+
+from aws_resource_audit import snapshot as snapshots
+from aws_resource_audit.aws import collect as collect_module
+from aws_resource_audit.aws.collect import RESOURCE_TYPES, collect
+from aws_resource_audit.aws.session import Clients, Identity, gap_from
+from aws_resource_audit.errors import AuditError
+from aws_resource_audit.model import Snapshot, Status
+
+EAST, WEST = "us-east-1", "us-west-2"
+
+
+def find(snapshot: Snapshot, type_: str) -> list[Any]:
+    return list(snapshot.of_type(type_))
+
+
+def coverage(snapshot: Snapshot, type_: str, region: str) -> Any:
+    return next(c for c in snapshot.coverage if (c.type, c.region) == (type_, region))
+
+
+class FaultyClients(Clients):
+    """Answers chosen operations with an AWS error, at the HTTP layer, so retries really run."""
+
+    def __init__(self, faults: dict[tuple[str, str], Callable[[int], tuple[int, str] | None]]):
+        super().__init__(max_attempts=3)
+        self.calls: dict[tuple[str, str], int] = {}
+        self._faults = faults
+
+    def get(self, service: str, region: str) -> Any:
+        client = super().get(service, region)
+        for (operation, where), fault in self._faults.items():
+            if where == region:
+                event = f"before-send.{client.meta.service_model.service_id.hyphenize()}"
+                client.meta.events.register_first(
+                    f"{event}.{operation}",
+                    self._handler(operation, region, fault),
+                    unique_id=f"fault-{operation}-{region}",
+                )
+        return client
+
+    def _handler(self, operation: str, region: str, fault: Any) -> Any:
+        def respond(request: Any, **_: Any) -> AWSResponse | None:
+            key = (operation, region)
+            self.calls[key] = self.calls.get(key, 0) + 1
+            answer = fault(self.calls[key])
+            if answer is None:
+                return None
+            status, code = answer
+            message = f"{code} for test (RequestId: 1b2c-{self.calls[key]})"
+            if request.url.startswith("https://ec2."):
+                body = (
+                    f"<Response><Errors><Error><Code>{code}</Code><Message>{message}</Message>"
+                    "</Error></Errors><RequestID>x</RequestID></Response>"
+                )
+            elif "s3" in request.url:
+                body = f"<Error><Code>{code}</Code><Message>{message}</Message></Error>"
+            elif "sts" in request.url:
+                body = (
+                    f"<ErrorResponse><Error><Code>{code}</Code><Message>{message}</Message>"
+                    "</Error></ErrorResponse>"
+                )
+            else:
+                body = json.dumps({"__type": code, "message": message})
+            response = AWSResponse(request.url, status, {"x-amzn-errortype": code}, None)
+            response._content = body.encode()
+            return response
+
+        return respond
+
+
+def always(status: int, code: str) -> Callable[[int], tuple[int, str]]:
+    return lambda _: (status, code)
+
+
+def test_collects_every_supported_type(aws):
+    seed_everything()
+    snapshot = collect(Clients(), [EAST])
+    assert {r.type for r in snapshot.resources} == set(RESOURCE_TYPES)
+    assert snapshot.gaps == []
+
+
+def test_two_runs_over_the_same_account_write_the_same_bytes(aws):
+    seed_everything()
+    boto3.client("ec2", region_name=WEST).allocate_address(Domain="vpc")
+    with freeze_time("2026-06-01"):
+        first = snapshots.dumps(collect(Clients(), [WEST, EAST], concurrency=1))
+        second = snapshots.dumps(collect(Clients(), [EAST, WEST], concurrency=8))
+    assert first == second
+    assert snapshots.dumps(snapshots.loads(first)) == first
+
+
+def test_environment_values_never_reach_the_snapshot(aws):
+    seed_everything()
+    text = snapshots.dumps(collect(Clients(), [EAST]))
+    assert "API_TOKEN" in text
+    assert "hunter2" not in text
+
+
+def test_a_denied_region_is_a_gap_and_the_other_region_is_complete(aws):
+    for region in (EAST, WEST):
+        boto3.client("ec2", region_name=region).create_volume(Size=8, AvailabilityZone=f"{region}a")
+    clients = FaultyClients({("DescribeVolumes", WEST): always(403, "UnauthorizedOperation")})
+    snapshot = collect(clients, [EAST, WEST])
+
+    assert [v.region for v in find(snapshot, "ec2/volume")] == [EAST]
+    entry = coverage(snapshot, "ec2/volume", WEST)
+    assert entry.status is Status.FAILED
+    assert entry.gaps[0].reason == "access-denied"
+    assert entry.gaps[0].operation == "DescribeVolumes"
+    assert coverage(snapshot, "ec2/volume", EAST).status is Status.COMPLETE
+    assert coverage(snapshot, "ec2/instance", WEST).status is Status.COMPLETE
+    assert clients.calls["DescribeVolumes", WEST] == 1, "a denial is final and is not retried"
+
+
+def test_throttling_is_retried_and_then_succeeds(aws):
+    boto3.client("ec2").create_volume(Size=8, AvailabilityZone="us-east-1a")
+    clients = FaultyClients(
+        {("DescribeVolumes", EAST): lambda n: (503, "RequestLimitExceeded") if n < 3 else None}
+    )
+    snapshot = collect(clients, [EAST], types=["ec2/volume"])
+    assert len(find(snapshot, "ec2/volume")) == 1
+    assert snapshot.gaps == []
+    assert clients.calls["DescribeVolumes", EAST] == 3
+
+
+def test_throttling_that_outlasts_the_retries_is_a_gap(aws):
+    clients = FaultyClients({("DescribeVolumes", EAST): always(503, "RequestLimitExceeded")})
+    snapshot = collect(clients, [EAST], types=["ec2/volume", "ec2/instance"])
+    gap = coverage(snapshot, "ec2/volume", EAST).gaps[0]
+    assert (gap.reason, gap.code) == ("throttled", "RequestLimitExceeded")
+    assert clients.calls["DescribeVolumes", EAST] == 3
+    assert coverage(snapshot, "ec2/instance", EAST).status is Status.COMPLETE
+
+
+def test_failure_after_the_first_page_keeps_that_page_and_is_partial(aws, monkeypatch):
+    clients = Clients()
+    pages = [
+        {"Functions": [_function("one"), _function("two")], "NextMarker": "more"},
+        ClientError({"Error": {"Code": "ServiceException", "Message": "down"}}, "ListFunctions"),
+    ]
+
+    def list_functions(self, operation, kwargs):
+        if operation == "ListTags":
+            return {"Tags": {}}
+        page = pages.pop(0)
+        if isinstance(page, Exception):
+            raise page
+        return page
+
+    client = clients.get("lambda", EAST)
+    monkeypatch.setattr(type(client), "_make_api_call", list_functions)
+    snapshot = collect_without_sts(clients, monkeypatch, "lambda/function")
+    assert [f.name for f in find(snapshot, "lambda/function")] == ["one", "two"]
+    assert coverage(snapshot, "lambda/function", EAST).status is Status.PARTIAL
+
+
+def test_every_page_is_read(aws, monkeypatch):
+    seen = []
+
+    def two_pages(self, operation, kwargs):
+        if operation == "ListTags":
+            return {"Tags": {}}
+        seen.append(kwargs.get("Marker"))
+        if kwargs.get("Marker") == "p2":
+            return {"Functions": [_function("two")]}
+        return {"Functions": [_function("one")], "NextMarker": "p2"}
+
+    clients = Clients()
+    monkeypatch.setattr(type(clients.get("lambda", EAST)), "_make_api_call", two_pages)
+    snapshot = collect_without_sts(clients, monkeypatch, "lambda/function")
+    assert seen == [None, "p2"]
+    assert [f.name for f in find(snapshot, "lambda/function")] == ["one", "two"]
+
+
+def test_unreadable_tags_are_marked_unknown_not_empty(aws):
+    boto3.client("s3").create_bucket(Bucket="one")
+    boto3.client("s3").create_bucket(Bucket="two")
+    clients = FaultyClients({("GetBucketTagging", EAST): always(403, "AccessDenied")})
+    snapshot = collect(clients, [EAST], types=["s3/bucket"])
+    assert [b.unknown for b in find(snapshot, "s3/bucket")] == [("tags",), ("tags",)]
+    entry = coverage(snapshot, "s3/bucket", "global")
+    assert entry.status is Status.COMPLETE, "the list itself is complete"
+    assert [(g.field, g.resources) for g in entry.gaps] == [("tags", 2)]
+
+
+def test_buckets_outside_the_audited_regions_are_left_out(aws):
+    s3 = boto3.client("s3")
+    s3.create_bucket(Bucket="here")
+    s3.create_bucket(
+        Bucket="elsewhere", CreateBucketConfiguration={"LocationConstraint": "eu-west-1"}
+    )
+    snapshot = collect(Clients(), [EAST, WEST], types=["s3/bucket"])
+    assert [b.id for b in find(snapshot, "s3/bucket")] == ["here"]
+
+
+def test_terminated_instances_are_not_inventory(aws):
+    ec2 = boto3.client("ec2")
+    created = ec2.run_instances(ImageId="ami-1", MinCount=2, MaxCount=2)["Instances"]
+    ec2.terminate_instances(InstanceIds=[created[0]["InstanceId"]])
+    snapshot = collect(Clients(), [EAST], types=["ec2/instance"])
+    assert [i.id for i in snapshot.resources] == [created[1]["InstanceId"]]
+
+
+def test_rejected_credentials_stop_the_audit(aws):
+    clients = FaultyClients({("GetCallerIdentity", EAST): always(403, "InvalidClientTokenId")})
+    with pytest.raises(AuditError, match="cannot authenticate"):
+        collect(clients, [EAST])
+
+
+def test_gap_message_drops_the_parts_that_change_between_runs():
+    error = ClientError(
+        {
+            "Error": {
+                "Code": "UnauthorizedOperation",
+                "Message": "You are not authorized. (Request ID: 11aa-22) "
+                "Encoded authorization failure message: AAAABBBB",
+            }
+        },
+        "DescribeVolumes",
+    )
+    assert gap_from(error).message == "You are not authorized."
+
+
+def test_unreachable_endpoint_is_a_gap_reason():
+    assert gap_from(EndpointConnectionError(endpoint_url="https://x")).reason == "unreachable"
+
+
+def test_a_reply_that_is_not_from_aws_is_a_gap(aws, monkeypatch):
+    """A captive portal or proxy answers with HTML, which botocore cannot parse."""
+
+    def html(self, operation, kwargs):
+        raise ResponseParserError("Unable to parse response, invalid XML received")
+
+    clients = Clients()
+    monkeypatch.setattr(type(clients.get("lambda", EAST)), "_make_api_call", html)
+    snapshot = collect_without_sts(clients, monkeypatch, "lambda/function")
+    assert coverage(snapshot, "lambda/function", EAST).status is Status.FAILED
+
+
+def _function(name: str) -> dict[str, Any]:
+    return {
+        "FunctionName": name,
+        "FunctionArn": f"arn:aws:lambda:{EAST}:123456789012:function:{name}",
+        "LastModified": datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
+    }
+
+
+def collect_without_sts(clients: Clients, monkeypatch: Any, *types: str) -> Snapshot:
+    """For tests that replace the client's transport, which would also swallow the STS call."""
+    monkeypatch.setattr(collect_module, "identify", lambda *_: Identity("123456789012", "aws"))
+    return collect(clients, [EAST], types=types)
