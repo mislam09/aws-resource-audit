@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from aws_resource_audit.aws.collect import RESOURCE_TYPES
-from aws_resource_audit.config import Config, ConfigError, RequiredTag, parse
+from aws_resource_audit.config import Config, ConfigError, RequiredTag, load, parse
 from aws_resource_audit.model import Severity
 
 TYPES = ("ec2/instance", "ec2/volume")
@@ -96,6 +96,13 @@ def test_the_threshold_can_be_turned_off(text):
 def test_mistakes_are_errors(text, message):
     with pytest.raises(ConfigError, match=message):
         parse(text, TYPES)
+
+
+def test_a_file_in_another_encoding_is_an_error(tmp_path):
+    path = tmp_path / "audit.yml"
+    path.write_text("fail_on: high", encoding="utf-16")
+    with pytest.raises(ConfigError, match=r"audit\.yml is not a UTF-8 text file"):
+        load(path, TYPES)
 
 
 def test_the_documented_example_is_valid():

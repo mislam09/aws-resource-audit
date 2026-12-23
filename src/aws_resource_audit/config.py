@@ -290,6 +290,8 @@ def load(path: Path, known_types: Sequence[str]) -> Config:
         text = path.read_text(encoding="utf-8")
     except OSError as error:
         raise ConfigError(f"cannot read {path}: {error.strerror}") from error
+    except UnicodeDecodeError as error:
+        raise ConfigError(f"{path} is not a UTF-8 text file") from error
     try:
         return parse(text, known_types)
     except ConfigError as error:
