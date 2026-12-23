@@ -320,13 +320,13 @@ def test_snapshot_from_a_backup_policy_is_left_alone():
 # --- Load balancers, target groups and gateways
 
 
-def balancer(*actions: str) -> Resource:
-    listeners = [{"port": 443, "protocol": "HTTPS", "default_actions": list(actions)}]
-    return resource(
-        "elb/load-balancer",
-        "web",
-        config={"listeners": listeners if actions else [], "security_groups": []},
-    )
+def balancer(*listeners: list[str]) -> Resource:
+    """A balancer with one listener for each list of default actions."""
+    found = [
+        {"port": port, "protocol": "HTTP", "default_actions": actions}
+        for port, actions in enumerate(listeners, 80)
+    ]
+    return resource("elb/load-balancer", "web", config={"listeners": found, "security_groups": []})
 
 
 def target_group(registered: int, lb: Resource | None = None, **kwargs) -> Resource:
@@ -341,23 +341,35 @@ def target_group(registered: int, lb: Resource | None = None, **kwargs) -> Resou
     )
 
 
-def test_balancer_without_targets_is_idle():
-    lb = balancer("forward")
+@pytest.mark.parametrize(
+    "listeners",
+    [
+        [["forward"]],
+        # The usual pair: port 80 redirects to port 443, which forwards.
+        [["redirect"], ["forward"]],
+        [["redirect"], ["authenticate-oidc", "forward"]],
+        [],
+    ],
+)
+def test_balancer_without_targets_is_idle(listeners):
+    lb = balancer(*listeners)
     assert len(found(snapshot(lb, target_group(0, lb)), "load-balancer-idle")) == 1
 
 
 def test_balancer_with_unhealthy_targets_is_broken_not_idle():
-    lb = balancer("forward")
+    lb = balancer(["forward"])
     assert found(snapshot(lb, target_group(2, lb)), "load-balancer-idle") == []
 
 
-@pytest.mark.parametrize("action", ["redirect", "fixed-response"])
-def test_balancer_that_answers_by_itself_is_not_idle(action):
-    assert found(snapshot(balancer(action)), "load-balancer-idle") == []
+@pytest.mark.parametrize(
+    "listeners", [[["redirect"]], [["fixed-response"]], [["redirect"], ["fixed-response"]]]
+)
+def test_balancer_that_only_answers_by_itself_is_not_idle(listeners):
+    assert found(snapshot(balancer(*listeners)), "load-balancer-idle") == []
 
 
 def test_balancer_is_not_judged_when_target_health_was_denied():
-    lb = balancer("forward")
+    lb = balancer(["forward"])
     group = resource(
         "elb/target-group",
         "tg",

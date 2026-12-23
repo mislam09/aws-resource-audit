@@ -455,9 +455,11 @@ def _old_snapshot(
 
 
 def _serves_without_targets(balancer: Resource) -> bool:
-    """A listener that redirects or returns a fixed response is doing its job with no targets."""
-    actions = {a for item in balancer.config["listeners"] for a in item["default_actions"]}
-    return bool(actions & {"redirect", "fixed-response"})
+    """Redirects and fixed responses need no targets. One listener that forwards does."""
+    return all(
+        {"redirect", "fixed-response"} & set(item["default_actions"])
+        for item in balancer.config["listeners"]
+    )
 
 
 def idle_load_balancers(region: Region) -> Iterator[Finding | NotEvaluated]:
