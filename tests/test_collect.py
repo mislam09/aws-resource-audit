@@ -1,15 +1,17 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 import boto3
 import pytest
 from botocore.awsrequest import AWSResponse
 from botocore.exceptions import ClientError, EndpointConnectionError
-from botocore.parsers import ResponseParserError
 from freezegun import freeze_time
 from inventory import seed_everything
 
@@ -344,16 +346,113 @@ def test_unreachable_endpoint_is_a_gap_reason():
     assert gap_from(EndpointConnectionError(endpoint_url="https://x")).reason == "unreachable"
 
 
-def test_a_reply_that_is_not_from_aws_is_a_gap(aws, monkeypatch):
-    """A captive portal or proxy answers with HTML, which botocore cannot parse."""
+@contextmanager
+def server_answering(body: bytes, content_type: str) -> Iterator[str]:
+    """A real HTTP server that answers every request with status 200 and this body."""
 
-    def html(self, operation, kwargs):
-        raise ResponseParserError("Unable to parse response, invalid XML received")
+    class Handler(BaseHTTPRequestHandler):
+        def answer(self) -> None:
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
-    clients = Clients()
-    monkeypatch.setattr(type(clients.get("lambda", EAST)), "_make_api_call", html)
-    snapshot = collect_without_sts(clients, monkeypatch, "lambda/function")
-    assert coverage(snapshot, "lambda/function", EAST).status is Status.FAILED
+        do_GET = do_POST = answer
+
+        def log_message(self, *_: Any) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+SERVICES = (
+    "CLOUDWATCH_LOGS",
+    "EC2",
+    "ELASTIC_LOAD_BALANCING",
+    "ELASTIC_LOAD_BALANCING_V2",
+    "LAMBDA",
+    "RDS",
+    "S3",
+)
+
+
+@pytest.mark.parametrize(
+    ("body", "content_type"),
+    [
+        (b"<html><body>Blocked by proxy policy</body></html>", "text/html"),
+        (b"<html><body><p>Not well-formed<br></body>", "text/html"),
+        (b"{}", "application/json"),
+        (b"", "text/plain"),
+    ],
+)
+def test_a_reply_that_is_not_from_aws_is_a_gap(aws, monkeypatch, body, content_type):
+    """Such as a proxy's block page, sent with status 200. It must not read as an empty account."""
+    seed_everything()
+    with server_answering(body, content_type) as url:
+        for service in SERVICES:
+            monkeypatch.setenv(f"AWS_ENDPOINT_URL_{service}", url)
+        snapshot = collect(Clients(max_attempts=1), [EAST])
+    assert snapshot.resources == ()
+    assert {c.status for c in snapshot.coverage} == {Status.FAILED}
+    reasons = {c.type: c.gaps[0].reason for c in snapshot.coverage}
+    # botocore takes a broken page from S3 for one of S3's own late errors.
+    assert reasons.pop("s3/bucket") in ("unexpected-reply", "aws-error")
+    assert set(reasons.values()) == {"unexpected-reply"}
+
+
+def test_a_login_page_in_place_of_sts_is_not_an_identity(aws, monkeypatch):
+    with server_answering(b"<html><body>Sign in</body></html>", "text/html") as url:
+        monkeypatch.setenv("AWS_ENDPOINT_URL_STS", url)
+        with pytest.raises(AccessError, match="not from AWS"):
+            collect(Clients(max_attempts=1), [EAST])
+
+
+def altering(clients: Clients, operation: str, change: Callable[[dict[str, Any]], Any]) -> Clients:
+    service, name = operation.split(".")
+    clients.get(service, EAST).meta.events.register(
+        f"after-call.{service}.{name}", lambda parsed, **_: change(parsed)
+    )
+    return clients
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        (lambda parsed: parsed.pop("Volumes"), "unexpected-reply"),
+        (lambda parsed: parsed["Volumes"][0].pop("Size"), "internal-error"),
+    ],
+    ids=["no list", "a volume without a size"],
+)
+def test_a_surprise_in_one_reply_costs_only_that_type(aws, caplog, change, reason):
+    seed_everything()
+    snapshot = collect(altering(Clients(), "ec2.DescribeVolumes", change), [EAST])
+    (entry,) = snapshot.gaps
+    assert (entry.type, entry.status, entry.gaps[0].reason) == (
+        "ec2/volume",
+        Status.FAILED,
+        reason,
+    )
+    # A bug must stay visible to whoever can fix it.
+    assert ("KeyError: 'Size'" in caplog.text) is (reason == "internal-error")
+
+
+def test_a_blocked_call_costs_only_the_setting_it_was_for(aws):
+    """When S3 redirects without naming the region, botocore looks it up with HeadBucket, which
+    the read-only guard does not allow."""
+    boto3.client("s3").create_bucket(Bucket="assets")
+    clients = FaultyClients({("GetBucketVersioning", EAST): always(301, "PermanentRedirect")})
+    snapshot = collect(clients, [EAST], ["s3/bucket"])
+    (bucket,) = snapshot.resources
+    assert bucket.unknown == ("versioning",)
+    assert coverage(snapshot, "s3/bucket", "global").gaps[0].reason == "blocked"
 
 
 def _function(name: str) -> dict[str, Any]:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import threading
@@ -17,12 +18,22 @@ from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError, 
 from botocore.parsers import ResponseParserError
 
 from aws_resource_audit import __version__
-from aws_resource_audit.aws.access import guard
+from aws_resource_audit.aws.access import ReadOnlyViolation, guard
 from aws_resource_audit.errors import AccessError, AuditError
 from aws_resource_audit.model import Gap
 
-# ResponseParserError is raised for a reply that is not from AWS, such as a proxy's error page.
-AwsError = (ClientError, BotoCoreError, ResponseParserError)
+
+class UnexpectedReply(Exception):
+    """A reply with status 200 that is not the answer, such as a proxy's block page."""
+
+    def __init__(self, operation_name: str, message: str):
+        super().__init__(message)
+        self.operation_name = operation_name
+
+
+AwsError = (ClientError, BotoCoreError, ResponseParserError, UnexpectedReply)
+
+_log = logging.getLogger(__name__)
 
 _REASONS = {
     "access-denied": {
@@ -62,6 +73,28 @@ def error_code(error: Exception) -> str:
     return type(error).__name__
 
 
+_REQUEST_ID_HEADERS = ("x-amzn-requestid", "x-amz-request-id")
+_REQUEST_ID_ELEMENT = re.compile(rb"<requestid>", re.IGNORECASE)
+
+
+def _check_reply(**event: Any) -> None:
+    """Refuse a success that AWS did not send.
+
+    botocore looks for the elements it knows and ignores the rest, so it reads a well-formed
+    HTML page as an empty list. Every AWS service sends a request ID, and nothing else does.
+    """
+    reply, model = event["response_dict"], event["operation_model"]
+    if (
+        reply["status_code"] < 300
+        and not any(name in reply["headers"] for name in _REQUEST_ID_HEADERS)
+        and not _REQUEST_ID_ELEMENT.search(reply["body"])
+    ):
+        kind = reply["headers"].get("Content-Type", "no content type")
+        raise UnexpectedReply(
+            model.name, f"the reply is not from AWS: it has no request ID ({kind})"
+        )
+
+
 def _reason(error: Exception) -> str:
     code = error_code(error)
     for reason, codes in _REASONS.items():
@@ -71,7 +104,11 @@ def _reason(error: Exception) -> str:
         return "aws-error"
     if isinstance(error, NoCredentialsError):
         return "no-credentials"
-    return "unreachable"
+    if isinstance(error, UnexpectedReply | ResponseParserError):
+        return "unexpected-reply"
+    if isinstance(error, ReadOnlyViolation):
+        return "blocked"
+    return "unreachable" if isinstance(error, BotoCoreError) else "internal-error"
 
 
 def _message(error: Exception) -> str:
@@ -86,8 +123,11 @@ def _message(error: Exception) -> str:
 
 
 def gap_from(error: Exception, operation: str = "", field_name: str = "") -> Gap:
-    if isinstance(error, ClientError):
+    """Record a failure. One that nobody foresaw is a gap too, but its traceback is logged."""
+    if isinstance(error, ClientError | UnexpectedReply):
         operation = error.operation_name
+    if _reason(error) == "internal-error":
+        _log.error("Unexpected error while reading %s", operation or field_name, exc_info=error)
     return Gap(
         operation=operation,
         reason=_reason(error),
@@ -104,6 +144,7 @@ class Clients:
     def __init__(self, profile: str | None = None, max_attempts: int = 8, connections: int = 10):
         core = botocore.session.Session(profile=profile)
         guard(core)
+        core.register("before-parse", _check_reply, unique_id="reply-from-aws")
         self._session = boto3.Session(botocore_session=core)
         self.default_region = os.environ.get("AWS_REGION") or self._session.region_name
         self._config = Config(
@@ -185,7 +226,9 @@ class Scope:
         """Yield items page by page, so items read before a failure are kept."""
         paginator = self.client(service).get_paginator(operation)
         for page in paginator.paginate(**kwargs):
-            yield from page.get(key, [])
+            if key not in page:
+                raise UnexpectedReply(operation, f"the reply has no {key}")
+            yield from page[key]
 
     def arn(self, service: str, resource: str) -> str:
         return (
@@ -197,7 +240,7 @@ class Scope:
         """Read one extra attribute. On failure, mark it unknown and keep the resource."""
         try:
             return call()
-        except AwsError as error:
+        except Exception as error:
             unknown.append(name)
             self.field_gaps.append(gap_from(error, field_name=name))
             return None

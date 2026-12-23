@@ -13,7 +13,7 @@ from builders import NOW, resource, security_group, snapshot, tcp
 from aws_resource_audit.audit import Outcome, Report, build_report
 from aws_resource_audit.cli import main
 from aws_resource_audit.config import Config, Suppression
-from aws_resource_audit.model import Severity, Status
+from aws_resource_audit.model import Coverage, Gap, Severity, Status
 from aws_resource_audit.report.document import render_json
 from aws_resource_audit.report.html import render_html
 from aws_resource_audit.report.markdown import render_markdown
@@ -72,6 +72,13 @@ def test_reaching_the_threshold_outranks_being_incomplete():
     result = report(volume(), config=Config(fail_on=Severity.MEDIUM), broken=gap)
     assert result.outcome is Outcome.THRESHOLD_REACHED
     assert "could not be read" in render_terminal(result)
+
+
+def test_a_reply_that_is_not_from_aws_is_explained():
+    gap = Gap("DescribeVolumes", "unexpected-reply", "UnexpectedReply", "the reply is not from AWS")
+    entry = Coverage("ec2/volume", "us-east-1", Status.FAILED, (gap,))
+    result = build_report(replace(snapshot(), coverage=(entry,)), Config(), TODAY)
+    assert "ec2/volume: unexpected-reply: the reply is not from AWS" in render_terminal(result)
 
 
 def test_a_gap_in_the_baseline_is_not_a_pass():

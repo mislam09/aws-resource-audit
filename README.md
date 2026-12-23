@@ -139,8 +139,9 @@ request is sent. The IAM policy is generated from that list, and a test fails if
 one operation more or fewer than the list contains.
 
 **Gaps are recorded.** Each resource type in each region is read on its own, with pagination, bounded
-concurrency and adaptive retries. If one is denied, throttled or unreachable, the audit goes on and
-the report says what is missing. Every later step consults that record. A region that failed is not
+concurrency and adaptive retries. If one is denied, throttled or unreachable, or answered by
+something that is not AWS, such as a proxy's block page, the audit goes on and the report says what is
+missing. Every later step consults that record. A region that failed is not
 shown as deleted resources, a check whose inputs are incomplete is listed as not checked, and an
 incomplete audit, or a comparison with an incomplete baseline, has its own exit code.
 

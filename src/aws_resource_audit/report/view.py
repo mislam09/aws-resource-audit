@@ -249,7 +249,10 @@ def _gaps(report: Report) -> Iterable[tuple[str, str, str]]:
             what = f"{entry.type}: {gap.field} of {gap.resources}" if gap.field else entry.type
             if entry.status == "partial" and not gap.field:
                 what += " (partly listed)"
-            yield what, f"{gap.reason}: {gap.operation} returned {gap.code}", entry.region
+            # AWS did not send these, so there is no error code that would mean anything.
+            local = gap.reason in ("blocked", "unexpected-reply")
+            why = gap.message if local else f"{gap.operation} returned {gap.code}"
+            yield what, f"{gap.reason}: {why}", entry.region
 
 
 def _headline(report: Report) -> str:

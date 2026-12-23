@@ -15,7 +15,6 @@ from datetime import UTC, datetime
 from aws_resource_audit import __version__
 from aws_resource_audit.aws import ec2, elb, services
 from aws_resource_audit.aws.session import (
-    AwsError,
     Clients,
     Scope,
     enabled_regions,
@@ -82,7 +81,8 @@ def _collect_one(collector: Collector, scope: Scope) -> tuple[Coverage, list[Res
     try:
         for resource in collector.run(scope):
             resources.append(resource)
-    except AwsError as error:
+    except Exception as error:
+        # Including one nobody foresaw: the other types and regions can still be read.
         status = Status.PARTIAL if resources else Status.FAILED
         failures.append(gap_from(error, operation=collector.type))
     region = GLOBAL if collector.is_global else scope.region
