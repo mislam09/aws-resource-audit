@@ -223,12 +223,13 @@ def ebs_snapshot(age: int = 400, description: str = "", **kwargs) -> Resource:
 MADE_FOR_IMAGE = "Created by CreateImage(i-0123456789abcdef0) for ami-0aaaaaaaaaaaaaaaa"
 
 
-def image(*snapshots: str) -> Resource:
-    return resource("ec2/image", "ami-0aaaaaaaaaaaaaaaa", config={"snapshots": list(snapshots)})
+def image(*snapshots: str, **kwargs) -> Resource:
+    config = {"snapshots": list(snapshots)}
+    return resource("ec2/image", "ami-0aaaaaaaaaaaaaaaa", config=config, **kwargs)
 
 
-def snapshot_findings(*resources: Resource) -> list[Finding]:
-    findings = analyse(snapshot(*resources), Config()).findings
+def snapshot_findings(*resources: Resource, **kwargs) -> list[Finding]:
+    findings = analyse(snapshot(*resources, **kwargs), Config()).findings
     return [f for f in findings if f.rule.startswith("snapshot-")]
 
 
@@ -237,14 +238,63 @@ def test_snapshot_behind_an_image_is_left_alone_however_old():
 
 
 def test_snapshot_whose_image_was_deregistered_is_orphaned_even_when_new():
-    (finding,) = snapshot_findings(ebs_snapshot(age=1, description=MADE_FOR_IMAGE))
+    orphan = ebs_snapshot(age=1, description=MADE_FOR_IMAGE)
+    (finding,) = snapshot_findings(orphan, volume(state="in-use"))
     assert (finding.rule, finding.confidence) == ("snapshot-orphaned", Confidence.HIGH)
 
 
+def test_without_its_volume_a_snapshot_could_be_from_another_region():
+    """AWS documents a copy's source volume as arbitrary, so a real-looking ID proves nothing."""
+    orphan = ebs_snapshot(age=1, description=MADE_FOR_IMAGE)
+    (finding,) = snapshot_findings(orphan)
+    assert (finding.rule, finding.confidence) == ("snapshot-orphaned", Confidence.MEDIUM)
+
+    regions, broken = ("us-east-1", "us-west-2"), {("ec2/image", "us-west-2"): Status.FAILED}
+    analysis = analyse(snapshot(orphan, regions=regions, broken=broken), POLICY)
+    assert [f for f in analysis.findings if f.rule.startswith("snapshot-")] == []
+    (unanswered,) = [n for n in analysis.not_evaluated if n.subject]
+    assert "not fully listed in us-west-2" in unanswered.reason
+
+
 def test_snapshot_copied_for_an_image_is_recognised():
+    """It has no source volume, like any other copy, so the image could be in another region."""
     copied = "Copied for DestinationAmi ami-0bbbbbbbbbbbbbbbb from SourceAmi ami-0ccc for Source"
     (finding,) = snapshot_findings(ebs_snapshot(description=copied, source="vol-ffffffff"))
-    assert finding.rule == "snapshot-orphaned"
+    assert (finding.rule, finding.confidence) == ("snapshot-orphaned", Confidence.MEDIUM)
+    assert "none of the audited regions" in finding.evidence[0]
+
+
+# What the console writes, and what a script leaves when it keeps the original description.
+COPY_DESCRIPTIONS = [
+    f"[Copied snap-0123456789abcdef0 from us-east-1] {MADE_FOR_IMAGE}",
+    MADE_FOR_IMAGE,
+]
+
+
+@pytest.mark.parametrize("description", COPY_DESCRIPTIONS)
+def test_a_copy_kept_in_another_region_is_not_orphaned(description):
+    """Typically a disaster recovery copy, whose image is alive where it was made."""
+    copy = ebs_snapshot(age=30, description=description, source="vol-ffffffff")
+    assert snapshot_findings(copy) == []
+
+
+@pytest.mark.parametrize("description", COPY_DESCRIPTIONS)
+def test_an_old_copy_is_reported_as_a_copy(description):
+    (finding,) = snapshot_findings(ebs_snapshot(description=description, source="vol-ffffffff"))
+    assert (finding.rule, finding.confidence) == ("snapshot-old", Confidence.LOW)
+    assert any("It is a copy" in e for e in finding.evidence)
+    assert "disaster recovery" in finding.next_step
+
+
+def test_an_image_is_looked_up_in_every_audited_region():
+    elsewhere = image("snap-0", region="us-west-2")
+    copy = ebs_snapshot(age=30, description=MADE_FOR_IMAGE)
+    assert snapshot_findings(copy, elsewhere, regions=("us-east-1", "us-west-2")) == []
+
+
+def test_a_description_that_only_mentions_an_image_proves_nothing():
+    note = ebs_snapshot(age=30, description=f"Do not delete. {MADE_FOR_IMAGE}")
+    assert snapshot_findings(note) == []
 
 
 def test_old_snapshot_of_a_deleted_volume_warns_that_it_may_be_the_last_copy():
@@ -254,8 +304,12 @@ def test_old_snapshot_of_a_deleted_volume_warns_that_it_may_be_the_last_copy():
 
 
 def test_copied_snapshot_is_not_said_to_have_lost_its_volume():
-    (finding,) = snapshot_findings(ebs_snapshot(source="vol-ffffffff"))
-    assert not any("no longer exists" in e for e in finding.evidence)
+    for copy in (
+        ebs_snapshot(source="vol-ffffffff"),
+        ebs_snapshot(description="[Copied snap-0123456789abcdef0 from us-west-2] nightly"),
+    ):
+        (finding,) = snapshot_findings(copy)
+        assert not any("no longer exists" in e for e in finding.evidence)
 
 
 def test_snapshot_from_a_backup_policy_is_left_alone():

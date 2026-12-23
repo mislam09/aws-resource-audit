@@ -464,21 +464,6 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
   <details data-severity="2">
   <summary>
     <span class="severity severity-2">Medium</span>
-    <span class="name">snap-d42327149c4603de1</span>
-    <span class="where">ec2/snapshot, us-east-1</span>
-    <span class="title">Snapshot outlived its image</span>
-  </summary>
-  <div class="body">
-    <ul><li>It was made for ami-f03a3f255e8956e06, which has been deregistered</li><li>The source volume was 15 GiB, which is the most the snapshot can hold</li></ul>
-    <p><strong>Next step.</strong> Delete it. Without the image it can only be used to create a volume.</p>
-    <p class="muted">Rule <code>snapshot-orphaned</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:snapshot/snap-d42327149c4603de1</code></p>
-  </div>
-</details>
-
-  <details data-severity="2">
-  <summary>
-    <span class="severity severity-2">Medium</span>
     <span class="name">eipalloc-7f06dec9a35a4de2c</span>
     <span class="where">ec2/elastic-ip, us-east-1</span>
     <span class="title">Elastic IP is not in use</span>
@@ -503,6 +488,21 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <p><strong>Next step.</strong> Check that no service scaled to zero registers here, and that no DNS record points to it, then delete it.</p>
     <p class="muted">Rule <code>load-balancer-idle</code>, medium confidence.
 <br><code>arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/staging/7ab411587f0c781d</code></p>
+  </div>
+</details>
+
+  <details data-severity="2">
+  <summary>
+    <span class="severity severity-2">Medium</span>
+    <span class="name">snap-d42327149c4603de1</span>
+    <span class="where">ec2/snapshot, us-east-1</span>
+    <span class="title">Snapshot outlived its image</span>
+  </summary>
+  <div class="body">
+    <ul><li>It was made for ami-f03a3f255e8956e06, which is in none of the audited regions</li><li>The source volume was 15 GiB, which is the most the snapshot can hold</li></ul>
+    <p><strong>Next step.</strong> Check that it is not a copy whose image is in a region this audit did not read, then delete it.</p>
+    <p class="muted">Rule <code>snapshot-orphaned</code>, medium confidence.
+<br><code>arn:aws:ec2:us-east-1:123456789012:snapshot/snap-d42327149c4603de1</code></p>
   </div>
 </details>
 

@@ -330,65 +330,128 @@ def unrouted_nat_gateways(region: Region) -> Iterator[Finding]:
         )
 
 
-# EC2 writes the image an automatic snapshot was made for into its description.
-_IMAGE_IN_DESCRIPTION = re.compile(
+# What EC2 writes when it takes a snapshot for a new image, or copies one along with an image.
+# Only at the start: people quote these descriptions in their own.
+_MADE_FOR_IMAGE = re.compile(
     r"Created by CreateImage\(i-\w+\) for (ami-\w+)|Copied for DestinationAmi (ami-\w+)"
 )
+# The console puts this in front of the description of a snapshot that somebody copies.
+_COPY_PREFIX = "[Copied snap-"
 # Copied snapshots carry this placeholder instead of a real source volume.
 _NO_SOURCE_VOLUME = "vol-ffffffff"
 
 
-def leftover_snapshots(region: Region) -> Iterator[Finding]:
-    images = {i.id for i in region.all("ec2/image")}
+def _image_of(snapshot: Resource) -> str | None:
+    """The image EC2 made this snapshot for. A copy that somebody made is not for the image."""
+    found = _MADE_FOR_IMAGE.match(snapshot.config["description"])
+    if not found or (found[1] and snapshot.config.get("volume_id") == _NO_SOURCE_VOLUME):
+        return None
+    return found[1] or found[2]
+
+
+def leftover_snapshots(region: Region) -> Iterator[Finding | NotEvaluated]:
+    images = {i.id for i in region.snapshot.of_type("ec2/image")}
+    unread = [
+        name
+        for name in region.snapshot.regions
+        if region.snapshot.status_of("ec2/image", name) is not Status.COMPLETE
+    ]
     backing = {s for i in region.all("ec2/image") for s in i.config["snapshots"]}
     volumes = {v.id for v in region.all("ec2/volume")}
-    limit = region.config.thresholds.snapshot_days
 
     for snapshot in region.all("ec2/snapshot"):
         manager = snapshot.managed_by
         # A snapshot behind an image cannot be deleted, and policies expire their own.
         if snapshot.id in backing or (manager and manager.ephemeral):
             continue
-        age = region.age(snapshot.observed.get("created_at"))
-        size = (
-            f"The source volume was {snapshot.config['volume_size_gib']} GiB, which is the most "
-            "the snapshot can hold"
-        )
-        found = _IMAGE_IN_DESCRIPTION.search(snapshot.config["description"])
-        image = found and (found[1] or found[2])
-        if image and image not in images:
-            yield region.finding(
-                "snapshot-orphaned",
-                "orphaned",
-                Severity.MEDIUM,
+        image = _image_of(snapshot)
+        if image is None or image in images:
+            yield from _old_snapshot(region, snapshot, volumes, copied=image is not None)
+        elif snapshot.config.get("volume_id") in volumes:
+            yield _orphaned_snapshot(
+                region,
+                snapshot,
                 Confidence.HIGH,
-                snapshot,
-                "Snapshot outlived its image",
-                [f"It was made for {image}, which has been deregistered", size],
+                f"It was made for {image}, which has been deregistered",
                 "Delete it. Without the image it can only be used to create a volume.",
-                cost_of=[snapshot],
             )
-        elif age is not None and age.days >= limit:
-            source = snapshot.config.get("volume_id")
-            gone = source not in volumes and source != _NO_SOURCE_VOLUME
-            evidence = [f"Created {_days(age)} ago; the limit is {limit} days"]
-            if gone:
-                evidence.append(
-                    f"Its source volume {source} no longer exists, so this may be the last copy"
-                )
-            yield region.finding(
-                "snapshot-old",
-                "orphaned" if gone else "unused",
-                Severity.LOW,
-                Confidence.LOW if gone else Confidence.MEDIUM,
+        elif unread:
+            yield NotEvaluated(
+                "snapshot-orphaned",
+                region.name,
+                f"it was made for {image}, and images were not fully listed in {', '.join(unread)}",
+                Subject.of(snapshot),
+            )
+        else:
+            # Without its volume nothing proves that the snapshot, and so the image, is from here.
+            yield _orphaned_snapshot(
+                region,
                 snapshot,
-                "Snapshot is older than the retention limit",
-                [*evidence, "No image uses it, and no backup policy manages it", size],
-                "Confirm with the owner that the data is not needed, then delete it."
-                if gone
-                else "Delete it if newer snapshots of the volume cover the same need.",
-                cost_of=[snapshot],
+                Confidence.MEDIUM,
+                f"It was made for {image}, which is in none of the audited regions",
+                "Check that it is not a copy whose image is in a region this audit did not read, "
+                "then delete it.",
             )
+
+
+def _size_limit(snapshot: Resource) -> str:
+    size = snapshot.config["volume_size_gib"]
+    return f"The source volume was {size} GiB, which is the most the snapshot can hold"
+
+
+def _orphaned_snapshot(
+    region: Region, snapshot: Resource, confidence: Confidence, evidence: str, next_step: str
+) -> Finding:
+    return region.finding(
+        "snapshot-orphaned",
+        "orphaned",
+        Severity.MEDIUM,
+        confidence,
+        snapshot,
+        "Snapshot outlived its image",
+        [evidence, _size_limit(snapshot)],
+        next_step,
+        cost_of=[snapshot],
+    )
+
+
+def _old_snapshot(
+    region: Region, snapshot: Resource, volumes: set[str], copied: bool
+) -> Iterator[Finding]:
+    age = region.age(snapshot.observed.get("created_at"))
+    limit = region.config.thresholds.snapshot_days
+    if age is None or age.days < limit:
+        return
+    evidence = [f"Created {_days(age)} ago; the limit is {limit} days"]
+    source = snapshot.config.get("volume_id")
+    if (
+        copied
+        or source == _NO_SOURCE_VOLUME
+        or snapshot.config["description"].startswith(_COPY_PREFIX)
+    ):
+        category, confidence = "unused", Confidence.LOW
+        evidence.append("It is a copy of another snapshot, which somebody made on purpose")
+        next_step = "Check that it is not kept for disaster recovery, then delete it."
+    elif source not in volumes:
+        category, confidence = "orphaned", Confidence.LOW
+        evidence.append(
+            f"Its source volume {source} no longer exists, so this may be the last copy"
+        )
+        next_step = "Confirm with the owner that the data is not needed, then delete it."
+    else:
+        category, confidence = "unused", Confidence.MEDIUM
+        next_step = "Delete it if newer snapshots of the volume cover the same need."
+    yield region.finding(
+        "snapshot-old",
+        category,
+        Severity.LOW,
+        confidence,
+        snapshot,
+        "Snapshot is older than the retention limit",
+        [*evidence, "No image uses it, and no backup policy manages it", _size_limit(snapshot)],
+        next_step,
+        cost_of=[snapshot],
+    )
 
 
 def _serves_without_targets(balancer: Resource) -> bool:

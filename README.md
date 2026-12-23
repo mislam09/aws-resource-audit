@@ -83,8 +83,8 @@ Settings such as the tag policy, age limits, suppressions and prices go in a YAM
 | `network-interface-unattached` | Not attached | Interfaces that AWS services own |
 | `security-group-unused` | Used by no interface, launch template, load balancer, database or function | Default groups, and groups named in the rules of a group in use |
 | `nat-gateway-unrouted` | No route table points to it | |
-| `snapshot-orphaned` | Made for an image that is now deregistered | |
-| `snapshot-old` | Older than 180 days | Snapshots behind an image or managed by a backup policy |
+| `snapshot-orphaned` | Made for an image that is now deregistered | Copies that somebody made, such as for disaster recovery |
+| `snapshot-old` | Older than 180 days | Snapshots behind an image or managed by a backup policy. Copies get low confidence |
 | `load-balancer-idle` | No listeners, or no registered targets | Balancers that only redirect or return a fixed response |
 | `target-group-unattached` | Belongs to no load balancer | |
 | `db-instance-stopped` | Stopped | |

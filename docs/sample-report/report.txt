@@ -92,11 +92,6 @@ Drift from Terraform  2 high, 2 medium, 10 low
   (1), aws_vpc (1).
 
 Unused and orphaned resources  5 medium, 3 low
-  MEDIUM  snap-d42327149c4603de1  ec2/snapshot  us-east-1
-          Snapshot outlived its image  [snapshot-orphaned, high confidence]
-          - It was made for ami-f03a3f255e8956e06, which has been deregistered
-          - The source volume was 15 GiB, which is the most the snapshot can hold
-          Next: Delete it. Without the image it can only be used to create a volume.
   MEDIUM  eipalloc-7f06dec9a35a4de2c  ec2/elastic-ip  us-east-1
           Elastic IP is not in use  [elastic-ip-unassociated, medium confidence]
           - 127.22.231.57 is associated with nothing
@@ -109,6 +104,12 @@ Unused and orphaned resources  5 medium, 3 low
           - Created 2026-09-19
           Next: Check that no service scaled to zero registers here, and that no DNS record points
                 to it, then delete it.
+  MEDIUM  snap-d42327149c4603de1  ec2/snapshot  us-east-1
+          Snapshot outlived its image  [snapshot-orphaned, medium confidence]
+          - It was made for ami-f03a3f255e8956e06, which is in none of the audited regions
+          - The source volume was 15 GiB, which is the most the snapshot can hold
+          Next: Check that it is not a copy whose image is in a region this audit did not read, then
+                delete it.
   MEDIUM  vol-93a819dc8b7ac5fb2  ec2/volume  us-east-1
           Volume is not attached to an instance  [volume-unattached, medium confidence]
           - Attached to nothing
