@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
@@ -83,15 +84,23 @@ def snapshot(
     account_id: str = ACCOUNT,
     captured_at: datetime = NOW,
 ) -> Snapshot:
-    """A snapshot that read everything, except the (type, region) pairs named in ``broken``."""
+    """A snapshot that read everything, except the (type, region) pairs named in ``broken`` and
+    the fields that a resource names as unknown."""
     coverage = []
     for type_ in types:
         for region in (GLOBAL,) if type_ == "s3/bucket" else regions:
             status = (broken or {}).get((type_, region), Status.COMPLETE)
-            gaps = (
-                ()
-                if status is Status.COMPLETE
-                else (Gap("Describe", "access-denied", "AccessDenied", "not authorized"),)
+            unread = Counter(
+                field
+                for r in resources
+                if r.type == type_ and region in (r.region, GLOBAL)
+                for field in r.unknown
+            )
+            if status is not Status.COMPLETE:
+                unread[""] = 0
+            gaps = tuple(
+                Gap("Describe", "access-denied", "AccessDenied", "not authorized", field, count)
+                for field, count in sorted(unread.items())
             )
             coverage.append(Coverage(type_, region, status, gaps))
     return Snapshot(

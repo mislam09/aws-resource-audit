@@ -70,6 +70,15 @@ def _compare(expected: Expected, actual: Resource) -> list[Difference]:
     return _redact(found, expected)
 
 
+def _unread_settings(expected: Expected, actual: Resource) -> NotEvaluated | None:
+    unread = sorted(expected.config.keys() & set(actual.unknown))
+    if not unread:
+        return None
+    reason = f"{expected.address}: its {' and '.join(unread)} could not be read"
+    subject = _redact_subject(Subject.of(actual), expected)
+    return NotEvaluated("terraform", actual.region, reason, subject)
+
+
 def _why_not_compared(expected: Expected, snapshot: Snapshot) -> str | None:
     """Why an expected resource that was not found cannot be called missing."""
     if expected.account_id and expected.account_id != snapshot.account_id:
@@ -119,9 +128,12 @@ def detect(state: list[StateResource], snapshot: Snapshot) -> Drift:
                 result.items.append(missing)
             continue
         managed |= {actual.arn, actual.id} if actual.type == "ec2/instance" else {actual.arn}
+        unread = _unread_settings(expected, actual)
+        if unread:
+            result.not_compared.append(unread)
         details = _compare(expected, actual)
         if not details:
-            result.in_sync += 1
+            result.in_sync += 0 if unread else 1
             continue
         result.items.append(
             DriftItem(

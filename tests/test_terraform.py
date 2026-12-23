@@ -290,9 +290,35 @@ def test_bucket_settings_come_from_their_own_resources():
     assert item.severity is Severity.HIGH
 
 
-def test_fields_the_audit_could_not_read_are_not_drift():
+def test_fields_the_audit_could_not_read_are_neither_drift_nor_a_match():
     state = volume_state(tags={"Owner": "a"}, tags_all={"Owner": "a"})
-    assert drift([state], volume(unknown=("tags",))).items == []
+    result = drift([state], volume(unknown=("tags",)))
+    assert (result.items, result.in_sync) == ([], 0)
+    (unread,) = result.not_compared
+    assert unread.reason == "aws_ebs_volume.this: its tags could not be read"
+
+    # What could be read is still compared.
+    changed = volume_state(size=99, tags={"Owner": "a"})
+    result = drift([changed], volume(unknown=("tags",)))
+    assert [i.title for i in result.items] == ["Differs from Terraform in size_gib"]
+    assert len(result.not_compared) == 1
+
+    # Terraform says nothing about this one, so nothing is left open.
+    result = drift([volume_state()], volume(unknown=("tags",)))
+    assert (result.in_sync, result.not_compared) == (1, [])
+
+
+def test_an_unread_setting_does_not_reveal_a_sensitive_name():
+    state = managed(
+        "aws_cloudwatch_log_group",
+        ("name",),
+        name="hush",
+        arn=f"arn:aws:logs:{REGION}:{ACCOUNT}:log-group:hush",
+        tags={"Owner": "a"},
+    )
+    group = resource("logs/log-group", "hush", name="hush", unknown=("tags",))
+    (unread,) = drift([state], group).not_compared
+    assert "hush" not in str(unread)
 
 
 # --- Secrets
