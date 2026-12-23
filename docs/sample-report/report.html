@@ -168,7 +168,7 @@ details[open] .severity::before { transform: rotate(45deg); }
     <span class="title">Changed public_access_block</span>
   </summary>
   <div class="body">
-    <ul><li>public_access_block: removed block_public_acls, block_public_policy, ignore_public_acls, restrict_public_buckets (guards against public access are off)</li></ul>
+    <ul><li>public_access_block: removed block_public_acls, block_public_policy, ignore_public_acls, restrict_public_buckets (the bucket&#39;s own guards against public access are off)</li></ul>
     <p class="muted">Rule <code>resource-changed</code>.
 <br><code>arn:aws:s3:::demo-example-exports</code></p>
   </div>
@@ -276,7 +276,7 @@ Deployed as app (sg-53ea927d5ac304cc9).<br><code>arn:aws:ec2:us-east-1:123456789
     <span class="title">Differs from Terraform in public_access_block</span>
   </summary>
   <div class="body">
-    <ul><li>public_access_block: only in Terraform: block_public_acls, block_public_policy, ignore_public_acls, restrict_public_buckets (guards against public access are off)</li></ul>
+    <ul><li>public_access_block: only in Terraform: block_public_acls, block_public_policy, ignore_public_acls, restrict_public_buckets (the bucket&#39;s own guards against public access are off)</li></ul>
     <p><strong>Next step.</strong> Run &#39;terraform plan&#39;. Apply it to restore the recorded settings, or change the configuration to keep the deployed ones.</p>
     <p class="muted">Rule <code>drift-changed</code>.
 Deployed as demo-example-exports.<br><code>arn:aws:s3:::demo-example-exports</code></p>

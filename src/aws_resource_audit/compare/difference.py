@@ -139,7 +139,9 @@ def _rate_routes(_: Any, after: Any) -> Rating:
 def _rate_public_access(before: Any, after: Any) -> Rating:
     # Lists arrive as what was lost and what was gained; a new bucket has no "before".
     if before or not after:
-        return Rating(Severity.HIGH, "guards against public access are off", risky=True)
+        # The account may have a block of its own, which is not read.
+        note = "the bucket's own guards against public access are off"
+        return Rating(Severity.HIGH, note, risky=True)
     return Rating(Severity.LOW)
 
 

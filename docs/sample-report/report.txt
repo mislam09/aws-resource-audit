@@ -11,7 +11,7 @@ Changes since 2026-12-23 19:37 UTC  2 high, 2 medium, 3 low
   HIGH    demo-example-exports  s3/bucket  us-east-1
           Changed public_access_block  [resource-changed]
           - public_access_block: removed block_public_acls, block_public_policy, ignore_public_acls,
-            restrict_public_buckets (guards against public access are off)
+            restrict_public_buckets (the bucket's own guards against public access are off)
   MEDIUM  model-test (i-d3c8d9dc9b8ecfc8f)  ec2/instance  us-east-1
           Added  [resource-added]
           - imds_tokens: optional (metadata service v1 is allowed)
@@ -45,7 +45,8 @@ Drift from Terraform  2 high, 2 medium, 10 low
           Differs from Terraform in public_access_block  [drift-changed]
           demo-example-exports
           - public_access_block: only in Terraform: block_public_acls, block_public_policy,
-            ignore_public_acls, restrict_public_buckets (guards against public access are off)
+            ignore_public_acls, restrict_public_buckets (the bucket's own guards against public
+            access are off)
   MEDIUM  aws_db_instance.main  rds/db-instance  us-east-1
           Differs from Terraform in backup_retention_days, deletion_protection  [drift-changed]
           main
