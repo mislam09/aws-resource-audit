@@ -1,0 +1,62 @@
+[project]
+name = "aws-resource-audit"
+version = "0.1.0"
+description = "Read-only audit of AWS accounts: untagged, unused and orphaned resources, changes between snapshots, and drift from Terraform state."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Mohammad Islam" }]
+dependencies = [
+    "boto3>=1.40",
+    "jinja2>=3.1",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+aws-resource-audit = "aws_resource_audit.cli:main"
+
+[project.urls]
+Repository = "https://github.com/mislam09/aws-resource-audit"
+
+[dependency-groups]
+dev = [
+    "freezegun>=1.5",
+    "moto[ec2,elb,elbv2,rds,awslambda,s3,logs,sts,server]>=5.1",
+    "mypy>=1.18",
+    "pytest>=8.4",
+    "pytest-xdist>=3.8",
+    "ruff>=0.14",
+    "types-boto3-lite>=1.40",
+    "types-pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aws_resource_audit"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["error::pytest.PytestUnhandledThreadExceptionWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT", "S", "C4"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S603", "S607"]
+"demo/**" = ["S603", "S607", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["aws_resource_audit"]
