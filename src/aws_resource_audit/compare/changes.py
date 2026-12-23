@@ -1,0 +1,249 @@
+"""Compares two snapshots.
+
+A resource counts as removed only if its type was read completely in its region in the later
+snapshot, and as added only if it was read completely in the earlier one. Anything else is
+reported as not compared.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from aws_resource_audit.analysis.findings import NotEvaluated, Subject
+from aws_resource_audit.compare.difference import Difference, differences, risks
+from aws_resource_audit.errors import AuditError
+from aws_resource_audit.model import GLOBAL, Resource, Severity, Snapshot, Status
+from aws_resource_audit.normalise import user_tags
+
+# Losing one of these loses data or takes something down.
+_REMOVAL = {
+    "rds/db-instance": Severity.HIGH,
+    "s3/bucket": Severity.HIGH,
+    "ec2/network-interface": Severity.LOW,
+    "ec2/launch-template": Severity.LOW,
+    "logs/log-group": Severity.LOW,
+}
+_HOLDS_DATA = {"ec2/volume", "ec2/snapshot"}
+
+# States that last. RDS also reports passing ones, such as "backing-up".
+_LASTING_STATES = {"running", "stopped", "available"}
+
+
+@dataclass(frozen=True)
+class Change:
+    rule: str
+    severity: Severity
+    subject: Subject
+    title: str
+    details: tuple[Difference, ...] = ()
+
+
+@dataclass(frozen=True)
+class Churn:
+    """Resources that something else creates and deletes, counted instead of listed."""
+
+    manager: str
+    type: str
+    region: str
+    before: int
+    after: int
+    added: int
+    removed: int
+
+
+@dataclass
+class Comparison:
+    before: datetime
+    after: datetime
+    changes: list[Change] = field(default_factory=list)
+    churn: list[Churn] = field(default_factory=list)
+    not_compared: list[NotEvaluated] = field(default_factory=list)
+
+
+def removal_severity(type_: str) -> Severity:
+    return _REMOVAL.get(type_, Severity.MEDIUM)
+
+
+def _observed(resource: Resource) -> dict[str, Any]:
+    """The parts of a resource's running state that are worth reporting when they change."""
+    seen = resource.observed
+    match resource.type:
+        case "ec2/instance" | "rds/db-instance":
+            return {"state": seen.get("state")}
+        case "ec2/volume":
+            return {"attached_to": seen.get("attached_to")}
+        case "ec2/elastic-ip":
+            return {"associated": seen.get("associated")}
+        case "elb/target-group":
+            return {"load_balancers": seen.get("load_balancers")}
+    return {}
+
+
+def _comparable(resource: Resource) -> dict[str, Any]:
+    return {**resource.config, **_observed(resource), "tags": user_tags(resource.tags)}
+
+
+def _modified(before: Resource, after: Resource) -> list[Difference]:
+    skip = {*before.unknown, *after.unknown}
+    states = {before.observed.get("state"), after.observed.get("state")}
+    if not states <= _LASTING_STATES:
+        skip.add("state")
+    return differences(after.type, _comparable(before), _comparable(after), skip)
+
+
+def changed_fields(details: list[Difference]) -> str:
+    # dict.fromkeys keeps the order of severity while removing repeats.
+    names = list(dict.fromkeys(d.path.split("[")[0] for d in details))
+    return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+
+
+def _change(rule: str, base: Severity, resource: Resource, title: str, details: Any) -> Change:
+    severity = max([base, *(d.rating.severity for d in details)])
+    return Change(rule, severity, Subject.of(resource), title, tuple(details))
+
+
+def _replacements(
+    removed: list[Resource], added: list[Resource]
+) -> Iterator[tuple[Resource, Resource]]:
+    """Pair a removed resource with a new one of the same type and name.
+
+    Terraform and deployment tools replace resources under a new ID. Only unambiguous names
+    are paired.
+    """
+
+    def key(resource: Resource) -> tuple[str, str, str]:
+        return (resource.type, resource.region, resource.name)
+
+    removed_names, added_names = Counter(map(key, removed)), Counter(map(key, added))
+    by_key = {key(r): r for r in added}
+    for old in removed:
+        k = key(old)
+        if old.name and removed_names[k] == added_names[k] == 1:
+            yield old, by_key[k]
+
+
+def compare(before: Snapshot, after: Snapshot) -> Comparison:
+    if before.account_id != after.account_id:
+        raise AuditError(
+            f"the snapshots are from different accounts: {before.account_id} and {after.account_id}"
+        )
+    if before.captured_at > after.captured_at:
+        raise AuditError(
+            f"the baseline ({before.captured_at:%Y-%m-%d %H:%M}) is newer than the snapshot it is "
+            f"compared with ({after.captured_at:%Y-%m-%d %H:%M})"
+        )
+    result = Comparison(before.captured_at, after.captured_at)
+    old = {r.arn: r for r in before.resources}
+    new = {r.arn: r for r in after.resources}
+
+    for arn in old.keys() & new.keys():
+        details = _modified(old[arn], new[arn])
+        if details:
+            title = f"Changed {changed_fields(details)}"
+            result.changes.append(
+                _change("resource-changed", Severity.INFO, new[arn], title, details)
+            )
+
+    def readable(snapshot: Snapshot, resource: Resource) -> bool:
+        return snapshot.status_of(resource.type, resource.region) is Status.COMPLETE
+
+    removed = [r for a, r in old.items() if a not in new and readable(after, r)]
+    added = [r for a, r in new.items() if a not in old and readable(before, r)]
+    result.churn = _count_churn(old, new, removed, added)
+    removed = [r for r in removed if not _is_churn(r)]
+    added = [r for r in added if not _is_churn(r)]
+
+    replaced = set()
+    for gone, fresh in _replacements(removed, added):
+        replaced |= {gone.arn, fresh.arn}
+        base = Severity.MEDIUM if gone.type in _HOLDS_DATA else Severity.LOW
+        result.changes.append(
+            _change(
+                "resource-replaced",
+                base,
+                fresh,
+                f"Replaced {gone.id.rsplit(':', 1)[-1]}",
+                _modified(gone, fresh),
+            )
+        )
+    for resource in removed:
+        if resource.arn not in replaced:
+            severity = removal_severity(resource.type)
+            result.changes.append(_change("resource-removed", severity, resource, "Removed", []))
+    for resource in added:
+        if resource.arn not in replaced:
+            details = risks(resource.type, resource.config, resource.unknown)
+            result.changes.append(
+                _change("resource-added", Severity.LOW, resource, "Added", details)
+            )
+
+    result.changes.sort(
+        key=lambda c: (-c.severity, c.rule, c.subject.type, c.subject.region, c.subject.arn)
+    )
+    result.not_compared = list(_not_compared(before, after))
+    return result
+
+
+def _is_churn(resource: Resource) -> bool:
+    return resource.managed_by is not None and resource.managed_by.ephemeral
+
+
+def _count_churn(
+    old: dict[str, Resource],
+    new: dict[str, Resource],
+    removed: list[Resource],
+    added: list[Resource],
+) -> list[Churn]:
+    def key(resource: Resource) -> tuple[str, str, str] | None:
+        manager = resource.managed_by
+        if manager is None or not manager.ephemeral:
+            return None
+        # A service names each interface differently, and each instance has its own ID, so
+        # those are grouped by kind alone.
+        named = manager.kind not in ("aws-default", "aws-service", "instance")
+        return (str(manager) if named else manager.kind, resource.type, resource.region)
+
+    before, after = Counter(map(key, old.values())), Counter(map(key, new.values()))
+    gained, lost = Counter(map(key, added)), Counter(map(key, removed))
+    return [
+        Churn(*k, before=before[k], after=after[k], added=gained[k], removed=lost[k])
+        for k in sorted(k for k in gained.keys() | lost.keys() if k)
+    ]
+
+
+def _not_compared(before: Snapshot, after: Snapshot) -> Iterator[NotEvaluated]:
+    for region in sorted({*before.regions, *after.regions}):
+        sides = [
+            name
+            for name, side in (("baseline", before), ("current snapshot", after))
+            if region not in side.regions
+        ]
+        if sides:
+            yield NotEvaluated("changes", region, f"the {sides[0]} does not cover this region")
+            continue
+        for type_ in sorted({*before.types, *after.types}):
+            if type_ != "s3/bucket":
+                yield from _side_gaps(before, after, type_, region)
+    yield from _side_gaps(before, after, "s3/bucket", GLOBAL)
+
+
+def _side_gaps(
+    before: Snapshot, after: Snapshot, type_: str, region: str
+) -> Iterator[NotEvaluated]:
+    for name, side in (("baseline", before), ("current snapshot", after)):
+        if type_ not in side.types:
+            other = after if side is before else before
+            if type_ in other.types:
+                yield NotEvaluated("changes", region, f"the {name} does not include {type_}")
+            continue
+        entry = next(c for c in side.coverage if c.type == type_ and c.region == region)
+        for gap in entry.gaps:
+            what = f"{gap.field} of {gap.resources} {type_}" if gap.field else type_
+            partly = " completely" if entry.status is Status.PARTIAL and not gap.field else ""
+            yield NotEvaluated(
+                "changes", region, f"the {name} could not read {what}{partly} ({gap.reason})"
+            )
