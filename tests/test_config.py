@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from aws_resource_audit.aws.collect import RESOURCE_TYPES
-from aws_resource_audit.config import Config, ConfigError, parse
+from aws_resource_audit.config import Config, ConfigError, RequiredTag, parse
 from aws_resource_audit.model import Severity
 
 TYPES = ("ec2/instance", "ec2/volume")
@@ -38,6 +38,10 @@ def test_full_configuration():
     assert config.fail_on is Severity.MEDIUM
 
 
+def test_one_required_tag_needs_no_list():
+    assert parse("tags: {required: Owner}", TYPES).tags.required == (RequiredTag("Owner"),)
+
+
 @pytest.mark.parametrize("text", ["fail_on: none", "fail_on: off", "fail_on: 'none'"])
 def test_the_threshold_can_be_turned_off(text):
     assert parse(text, TYPES).fail_on is None
@@ -59,6 +63,18 @@ def test_the_threshold_can_be_turned_off(text):
         ("suppressions: [{rule: a, resource: b, expires: never}]", "needs a reason"),
         ("suppressions: [{rule: a, resource: b, reason: c}]", "needs expires"),
         ("suppressions: [{rule: a, resource: b, reason: c, expires: soon}]", "needs expires"),
+        # YAML reads this as a moment, which cannot be compared with a day.
+        (
+            "suppressions: [{rule: a, resource: b, reason: c, expires: 2027-03-31 00:00:00}]",
+            "needs expires",
+        ),
+        ("tags: {required: {key: Owner}}", "tags.required must be a list"),
+        ("tags: {required: false}", "tags.required must be a list"),
+        ("tags: {required: ''}", "needs a key"),
+        ("tags: {required: [{key: ' '}]}", "needs a key"),
+        ("tags: {required: [{key: A, allowed: off}]}", "quote numbers"),
+        ("fail_on: 0", "unknown severity"),
+        ("prices: {volume_gib_month: 0}", "must map"),
         ("prices: {elastic_ip_hour: cheap}", "must be a price"),
         ("prices: {elastic_ip_hour: .nan}", "must be a price"),
         ("regions: [", "not valid YAML"),

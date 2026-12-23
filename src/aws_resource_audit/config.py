@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -141,8 +141,8 @@ def parse_regions(value: Any, where: str = "regions") -> tuple[str, ...]:
 
 
 def parse_fail_on(value: Any) -> Severity | None:
-    # An unquoted "none" stays a string in YAML, but "off" becomes False.
-    if value in ("none", False):
+    # An unquoted "none" stays a string in YAML, but "off" becomes False. "is" keeps out 0.
+    if value == "none" or value is False:
         return None
     try:
         return Severity.parse(str(value))
@@ -152,16 +152,22 @@ def parse_fail_on(value: Any) -> Severity | None:
 
 def _tags(value: Any) -> TagPolicy:
     body = _mapping(value, "tags", {"required", "exempt"})
+    items = body.get("required", [])
+    if items is None:
+        items = []
+    elif isinstance(items, str):
+        items = [items]
+    if not isinstance(items, list):
+        raise ConfigError("tags.required must be a list")
     required = []
-    for index, item in enumerate(body.get("required") or []):
+    for index, item in enumerate(items):
         where = f"tags.required[{index}]"
-        if isinstance(item, str):
-            required.append(RequiredTag(item))
-            continue
-        entry = _mapping(item, where, {"key", "allowed"})
-        if not isinstance(entry.get("key"), str):
+        entry: dict[str, Any] = (
+            {"key": item} if isinstance(item, str) else _mapping(item, where, {"key", "allowed"})
+        )
+        if not isinstance(entry.get("key"), str) or not entry["key"].strip():
             raise ConfigError(f"{where} needs a key")
-        allowed = entry.get("allowed") or []
+        allowed = entry.get("allowed", [])
         # YAML turns an unquoted "on" or 2024 into something that never equals a tag value.
         if not isinstance(allowed, list) or not all(isinstance(v, str) for v in allowed):
             raise ConfigError(
@@ -185,7 +191,9 @@ def _suppressions(value: Any) -> tuple[Suppression, ...]:
             if not isinstance(body.get(key), str) or not body[key].strip():
                 raise ConfigError(f"{where} needs a {key}")
         expires = body.get("expires")
-        if expires != "never" and not isinstance(expires, date):
+        # A datetime is a date too, but the two cannot be compared.
+        is_day = isinstance(expires, date) and not isinstance(expires, datetime)
+        if expires != "never" and not is_day:
             raise ConfigError(f"{where} needs expires: a date such as 2027-03-31, or never")
         found.append(
             Suppression(
@@ -209,7 +217,7 @@ def _prices(value: Any) -> Prices | None:
         "load_balancer_hour",
     }
     body = _mapping(value, "prices", flat | {"currency", "volume_gib_month"})
-    volumes = body.get("volume_gib_month") or {}
+    volumes = body.get("volume_gib_month", {})
     if not isinstance(volumes, dict):
         raise ConfigError("prices.volume_gib_month must map a volume type to a price")
     return Prices(
