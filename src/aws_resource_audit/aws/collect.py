@@ -26,7 +26,7 @@ from aws_resource_audit.aws.session import (
 from aws_resource_audit.config import ALL_REGIONS
 from aws_resource_audit.model import GLOBAL, Coverage, Gap, Resource, Snapshot, Status
 
-# Used only to authenticate and to list regions when the configuration names none.
+# Where to authenticate and list regions when neither the configuration nor the session names one.
 _HOME_REGION = "us-east-1"
 
 
@@ -98,7 +98,8 @@ def collect(
     concurrency: int = 8,
     progress: Callable[[str], None] = lambda _: None,
 ) -> Snapshot:
-    home = _HOME_REGION if ALL_REGIONS in regions else regions[0]
+    # Outside the standard partition, such as in GovCloud, us-east-1 rejects the credentials.
+    home = clients.default_region or _HOME_REGION if ALL_REGIONS in regions else regions[0]
     identity: Identity = identify(clients, home)
     names = enabled_regions(clients, home) if ALL_REGIONS in regions else sorted(set(regions))
     captured_at = datetime.now(UTC).replace(microsecond=0)

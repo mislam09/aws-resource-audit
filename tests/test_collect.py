@@ -229,6 +229,15 @@ def test_launch_template_groups_are_read_by_id_and_by_name(aws):
     assert groups == {"a": ["legacy", "sg-1"], "b": ["sg-2"]}
 
 
+def test_all_regions_are_listed_from_the_session_region(aws, monkeypatch):
+    """Credentials for GovCloud or China do not work in us-east-1."""
+    monkeypatch.setenv("AWS_REGION", WEST)
+    clients = Clients()
+    collect(clients, ["all"], ["ec2/elastic-ip"])
+    assert ("sts", WEST) in clients._clients
+    assert ("sts", EAST) not in clients._clients
+
+
 def test_terminated_instances_are_not_inventory(aws):
     ec2 = boto3.client("ec2")
     created = ec2.run_instances(ImageId="ami-1", MinCount=2, MaxCount=2)["Instances"]

@@ -63,9 +63,10 @@ docker run --rm -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOK
 | --- | --- |
 | 0 | Everything was read, and nothing reached the `--fail-on` severity (default: high) |
 | 1 | At least one item reached it |
-| 2 | Bad arguments, configuration or input file |
+| 2 | Bad arguments, configuration or input file, or the output cannot be written |
 | 3 | Part of the account could not be read; `--allow-incomplete` turns this into 0 |
 | 4 | AWS could not be used at all, for example because the credentials are invalid |
+| 5 | The program itself failed; it prints a traceback |
 
 Settings such as the tag policy, age limits, suppressions and prices go in a YAML file. See
 [examples/aws-audit.yml](examples/aws-audit.yml). Costs appear only if you supply the prices.

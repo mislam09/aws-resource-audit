@@ -6,6 +6,7 @@ import argparse
 import os
 import shutil
 import sys
+import traceback
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -148,13 +149,12 @@ def _load_config(arguments: argparse.Namespace) -> Config:
 
 
 def _collect(arguments: argparse.Namespace, config: Config) -> Snapshot:
+    clients = make_clients(arguments.profile, config.max_attempts, config.concurrency)
     regions = config.regions
     if not regions:
-        named = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
-        if not named:
+        if not clients.default_region:
             raise ConfigError("no region: use --region, or set 'regions' in the configuration")
-        regions = (named,)
-    clients = make_clients(arguments.profile, config.max_attempts, config.concurrency)
+        regions = (clients.default_region,)
     types = [t for t in RESOURCE_TYPES if t not in config.exclude_types]
     show = _progress(arguments.quiet)
     try:
@@ -174,6 +174,16 @@ def _write_reports(report: Report, directory: Path) -> None:
     snapshots.write(report.snapshot, directory / "snapshot.json")
 
 
+def _print(text: str) -> None:
+    try:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # The reader, such as "head", has seen enough. The exit code must still tell the outcome.
+        # Python flushes again at shutdown, so give it somewhere to write.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+
+
 def _publish(report: Report, arguments: argparse.Namespace) -> int:
     if arguments.output_dir:
         _write_reports(report, arguments.output_dir)
@@ -184,7 +194,7 @@ def _publish(report: Report, arguments: argparse.Namespace) -> int:
     else:
         colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ
         text = render_terminal(report, colour, shutil.get_terminal_size((100, 24)).columns)
-    sys.stdout.write(text)
+    _print(text)
     if report.outcome is Outcome.INCOMPLETE and arguments.allow_incomplete:
         return int(Outcome.PASSED)
     return int(report.outcome)
@@ -209,7 +219,7 @@ def _run_snapshot(arguments: argparse.Namespace) -> int:
     snapshot = _collect(arguments, _load_config(arguments))
     snapshots.write(snapshot, arguments.output)
     count = len(snapshot.resources)
-    print(f"Wrote {count} resources in {', '.join(snapshot.regions)} to {arguments.output}")
+    _print(f"Wrote {count} resources in {', '.join(snapshot.regions)} to {arguments.output}\n")
     for entry in snapshot.gaps:
         for gap in entry.gaps:
             what = f"{gap.field} of {gap.resources} {entry.type}" if gap.field else entry.type
@@ -226,7 +236,7 @@ def _run_diff(arguments: argparse.Namespace) -> int:
 
 
 def _run_policy(_: argparse.Namespace) -> int:
-    sys.stdout.write(iam_policy_json())
+    _print(iam_policy_json())
     return 0
 
 
@@ -245,10 +255,13 @@ def main(arguments: Sequence[str] | None = None) -> int:
     except AuditError as error:
         print(f"aws-resource-audit: {error}", file=sys.stderr)
         return error.exit_code
-    except BrokenPipeError:
-        # The reader, such as "head", closed early. Python would complain again at shutdown.
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        return 0
+    except OSError as error:
+        print(f"aws-resource-audit: {error}", file=sys.stderr)
+        return 2
     except KeyboardInterrupt:
         print("\naws-resource-audit: interrupted", file=sys.stderr)
         return 130
+    except Exception:
+        # Python's own exit code for this is 1, which would read as "threshold reached".
+        traceback.print_exc()
+        return 5

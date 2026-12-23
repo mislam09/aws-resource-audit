@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import boto3
@@ -183,3 +185,40 @@ def test_snapshots_from_elsewhere_are_refused(tmp_path, capsys, change, message)
     path.write_text(json.dumps(body))
     assert main(["audit", "--snapshot", str(path)]) == 2
     assert message in capsys.readouterr().err
+
+
+def test_colour_is_for_terminals_and_can_be_turned_off(capsys, monkeypatch):
+    main(demo())
+    assert "\x1b[" not in capsys.readouterr().out
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    main(demo())
+    assert "\x1b[" in capsys.readouterr().out
+    monkeypatch.setenv("NO_COLOR", "1")
+    main(demo())
+    assert "\x1b[" not in capsys.readouterr().out
+
+
+def test_a_reader_that_stops_early_does_not_change_the_outcome():
+    """As in: aws-resource-audit audit ... | head -1"""
+    reader, writer = os.pipe()
+    os.close(reader)
+    command = [sys.executable, "-m", "aws_resource_audit", *demo(*BASELINE)]
+    result = subprocess.run(command, stdout=writer, stderr=subprocess.PIPE, text=True, check=False)
+    os.close(writer)
+    assert (result.returncode, result.stderr) == (1, "")
+
+
+def test_a_crash_is_not_mistaken_for_findings(monkeypatch, capsys):
+    def crash(*_: object) -> None:
+        raise ZeroDivisionError
+
+    monkeypatch.setattr("aws_resource_audit.cli.build_report", crash)
+    assert main(demo()) == 5
+    assert "ZeroDivisionError" in capsys.readouterr().err
+
+
+def test_an_unwritable_output_folder_is_a_usage_error(tmp_path, capsys):
+    (tmp_path / "file").touch()
+    assert main(demo("--output-dir", str(tmp_path / "file" / "out"))) == 2
+    assert "Not a directory" in capsys.readouterr().err

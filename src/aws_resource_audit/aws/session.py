@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import threading
 from collections.abc import Callable, Iterator
@@ -103,6 +104,7 @@ class Clients:
         core = botocore.session.Session(profile=profile)
         guard(core)
         self._session = boto3.Session(botocore_session=core)
+        self.default_region = os.environ.get("AWS_REGION") or self._session.region_name
         self._config = Config(
             retries={"mode": "adaptive", "total_max_attempts": max_attempts},
             connect_timeout=5,
