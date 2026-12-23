@@ -185,6 +185,45 @@ def test_every_page_is_read(aws, monkeypatch):
     assert [f.name for f in find(snapshot, "lambda/function")] == ["one", "two"]
 
 
+def test_ec2_lists_are_requested_in_pages_of_an_allowed_size(aws):
+    clients = Clients()
+    asked = {}
+    clients.get("ec2", EAST).meta.events.register(
+        "before-parameter-build.ec2",
+        lambda params, model, **_: asked.update({model: params.get("MaxResults")}),
+    )
+    collect(clients, [EAST], [t for t in RESOURCE_TYPES if t.startswith("ec2/")])
+
+    sizes = {model.name: size for model, size in asked.items()}
+    # This one has no pages.
+    assert sizes.pop("DescribeAddresses") is None
+    # AWS documents this limit but leaves it out of the service model.
+    assert sizes["DescribeLaunchTemplateVersions"] <= 200
+    for model, size in asked.items():
+        if model.name in sizes:
+            limits = model.input_shape.members["MaxResults"].metadata
+            assert limits.get("min", 5) <= size <= limits.get("max", 1000), model.name
+
+
+def test_a_list_longer_than_a_page_is_read_to_the_end(aws):
+    ec2 = boto3.client("ec2", region_name=EAST)
+    for _ in range(12):
+        ec2.run_instances(ImageId="ami-12345678", MinCount=1, MaxCount=1)
+    clients = Clients()
+    tokens = []
+
+    def small_pages(params, **_):
+        tokens.append(params.get("NextToken"))
+        params["MaxResults"] = 5
+
+    clients.get("ec2", EAST).meta.events.register(
+        "before-parameter-build.ec2.DescribeInstances", small_pages
+    )
+    snapshot = collect(clients, [EAST], ["ec2/instance"])
+    assert len(tokens) == 3
+    assert len(snapshot.resources) == 12
+
+
 def test_unreadable_tags_are_marked_unknown_not_empty(aws):
     boto3.client("s3").create_bucket(Bucket="one")
     boto3.client("s3").create_bucket(Bucket="two")

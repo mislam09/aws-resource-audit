@@ -15,8 +15,15 @@ def _group_ids(groups: list[dict[str, Any]] | None) -> list[str]:
     return sorted(g["GroupId"] for g in groups or [])
 
 
+def _pages(
+    scope: Scope, operation: str, key: str, page_size: int = 500, **kwargs: Any
+) -> Iterator[Any]:
+    """Without a page size EC2 returns everything at once, and throttles such calls harder."""
+    return scope.pages("ec2", operation, key, PaginationConfig={"PageSize": page_size}, **kwargs)
+
+
 def instances(scope: Scope) -> Iterator[Resource]:
-    for reservation in scope.pages("ec2", "describe_instances", "Reservations"):
+    for reservation in _pages(scope, "describe_instances", "Reservations"):
         for item in reservation["Instances"]:
             state = item["State"]["Name"]
             # Terminated instances stay listed for about an hour.
@@ -60,7 +67,7 @@ def instances(scope: Scope) -> Iterator[Resource]:
 
 
 def volumes(scope: Scope) -> Iterator[Resource]:
-    for item in scope.pages("ec2", "describe_volumes", "Volumes"):
+    for item in _pages(scope, "describe_volumes", "Volumes"):
         tags = aws_tags(item.get("Tags"))
         yield Resource(
             type="ec2/volume",
@@ -91,7 +98,7 @@ def volumes(scope: Scope) -> Iterator[Resource]:
 
 
 def snapshots(scope: Scope) -> Iterator[Resource]:
-    for item in scope.pages("ec2", "describe_snapshots", "Snapshots", OwnerIds=["self"]):
+    for item in _pages(scope, "describe_snapshots", "Snapshots", OwnerIds=["self"]):
         tags = aws_tags(item.get("Tags"))
         yield Resource(
             type="ec2/snapshot",
@@ -116,9 +123,7 @@ def snapshots(scope: Scope) -> Iterator[Resource]:
 
 def images(scope: Scope) -> Iterator[Resource]:
     # Without IncludeDisabled a disabled image looks deregistered, and its snapshots orphaned.
-    for item in scope.pages(
-        "ec2", "describe_images", "Images", Owners=["self"], IncludeDisabled=True
-    ):
+    for item in _pages(scope, "describe_images", "Images", Owners=["self"], IncludeDisabled=True):
         tags = aws_tags(item.get("Tags"))
         yield Resource(
             type="ec2/image",
@@ -168,7 +173,7 @@ def elastic_ips(scope: Scope) -> Iterator[Resource]:
 
 
 def network_interfaces(scope: Scope) -> Iterator[Resource]:
-    for item in scope.pages("ec2", "describe_network_interfaces", "NetworkInterfaces"):
+    for item in _pages(scope, "describe_network_interfaces", "NetworkInterfaces"):
         tags = aws_tags(item.get("TagSet"))
         interface_id = item["NetworkInterfaceId"]
         yield Resource(
@@ -194,7 +199,7 @@ def network_interfaces(scope: Scope) -> Iterator[Resource]:
 
 
 def security_groups(scope: Scope) -> Iterator[Resource]:
-    for item in scope.pages("ec2", "describe_security_groups", "SecurityGroups"):
+    for item in _pages(scope, "describe_security_groups", "SecurityGroups"):
         tags = aws_tags(item.get("Tags"))
         yield Resource(
             type="ec2/security-group",
@@ -218,7 +223,7 @@ def security_groups(scope: Scope) -> Iterator[Resource]:
 
 
 def nat_gateways(scope: Scope) -> Iterator[Resource]:
-    for item in scope.pages("ec2", "describe_nat_gateways", "NatGateways"):
+    for item in _pages(scope, "describe_nat_gateways", "NatGateways"):
         if item["State"] in ("deleting", "deleted"):
             continue
         tags = aws_tags(item.get("Tags"))
@@ -273,7 +278,7 @@ def _route(item: dict[str, Any]) -> dict[str, str]:
 
 
 def route_tables(scope: Scope) -> Iterator[Resource]:
-    for item in scope.pages("ec2", "describe_route_tables", "RouteTables"):
+    for item in _pages(scope, "describe_route_tables", "RouteTables", page_size=100):
         tags = aws_tags(item.get("Tags"))
         associations = item.get("Associations", [])
         main = any(a.get("Main") for a in associations)
@@ -306,10 +311,11 @@ def launch_templates(scope: Scope) -> Iterator[Resource]:
     """The default and latest version of each template, which keep AMIs and groups in use."""
     versions: dict[str, dict[int, dict[str, Any]]] = {}
     names: dict[str, str] = {}
-    for item in scope.pages(
-        "ec2",
+    for item in _pages(
+        scope,
         "describe_launch_template_versions",
         "LaunchTemplateVersions",
+        page_size=200,
         Versions=["$Default", "$Latest"],
     ):
         template_id = item["LaunchTemplateId"]
