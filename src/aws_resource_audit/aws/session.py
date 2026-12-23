@@ -17,7 +17,7 @@ from botocore.parsers import ResponseParserError
 
 from aws_resource_audit import __version__
 from aws_resource_audit.aws.access import guard
-from aws_resource_audit.errors import AccessError
+from aws_resource_audit.errors import AccessError, AuditError
 from aws_resource_audit.model import Gap
 
 # ResponseParserError is raised for a reply that is not from AWS, such as a proxy's error page.
@@ -142,7 +142,7 @@ def make_clients(profile: str | None, max_attempts: int, connections: int) -> Cl
     try:
         return Clients(profile, max_attempts, connections)
     except ProfileNotFound as error:
-        raise AccessError(str(error)) from error
+        raise AuditError(str(error)) from error
 
 
 def enabled_regions(clients: Clients, home: str) -> list[str]:
