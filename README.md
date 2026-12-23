@@ -197,11 +197,12 @@ offline audit: findings, comparison with a baseline, Terraform drift and all rep
 
 | Resources | Findings | Time, median of 3 | Peak memory | HTML report |
 | --- | --- | --- | --- | --- |
-| 972 | 432 | 0.5 s | 64 MiB | 0.6 MiB |
-| 9,990 | 4,440 | 1.2 s | 192 MiB | 6.2 MiB |
+| 972 | 432 | 0.4 s | 63 MiB | 0.6 MiB |
+| 9,990 | 4,440 | 0.9 s | 191 MiB | 6.3 MiB |
 
 Measured on 2026-12-23 on an Apple M6 with macOS 27.2 and Python 3.13, using
-`uv run python benchmarks/scale.py 1000` and `10000`. Reading a real account takes longer. That
+`uv run python benchmarks/scale.py 1000` and `10000`. The machine was also doing other work, and at
+busier moments the same runs took up to twice as long. Reading a real account takes longer. That
 depends on AWS's response times and rate limits and has not been measured.
 
 ## License
