@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import pytest
 
+from aws_resource_audit.aws.collect import RESOURCE_TYPES
 from aws_resource_audit.config import Config, ConfigError, parse
 from aws_resource_audit.model import Severity
 
@@ -66,3 +68,10 @@ def test_the_threshold_can_be_turned_off(text):
 def test_mistakes_are_errors(text, message):
     with pytest.raises(ConfigError, match=message):
         parse(text, TYPES)
+
+
+def test_the_documented_example_is_valid():
+    example = Path(__file__).parent.parent / "examples" / "aws-audit.yml"
+    config = parse(example.read_text(), RESOURCE_TYPES)
+    assert len(config.suppressions) == 2
+    assert config.thresholds == Config().thresholds

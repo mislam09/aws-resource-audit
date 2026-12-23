@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import boto3
@@ -11,7 +12,8 @@ import pytest
 from aws_resource_audit.cli import main
 
 ROOT = Path(__file__).parent.parent
-DEMO = ROOT / "demo" / "captured"
+# CI points this at an account it has just built, to check the recording against the real thing.
+DEMO = Path(os.environ.get("DEMO_CAPTURE", ROOT / "demo" / "captured"))
 SECRETS = ("demo-database-password", "demo-function-secret")
 
 

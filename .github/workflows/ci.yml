@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AWS_ACCESS_KEY_ID: testing
+  AWS_SECRET_ACCESS_KEY: testing
+  AWS_CONFIG_FILE: /dev/null
+  AWS_SHARED_CREDENTIALS_FILE: /dev/null
+  AWS_EC2_METADATA_DISABLED: "true"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest -n auto
+
+  # Builds the image, applies the demo Terraform to a local moto server, audits it with the image,
+  # and checks the result with the same tests that check the recorded demo.
+  end-to-end:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: 1.13.12
+          tofu_wrapper: false
+      - uses: actions/cache@v6
+        with:
+          path: ~/.terraform.d/plugin-cache
+          key: tofu-${{ hashFiles('demo/terraform/.terraform.lock.hcl') }}
+      - run: uv sync --locked
+      - run: docker build --tag aws-resource-audit:ci .
+      - name: The image does not run as root
+        run: test "$(docker run --rm --entrypoint id aws-resource-audit:ci -u)" = 10001
+      - name: Build the demo account and read it with the image
+        run: |
+          mkdir -p ~/.terraform.d/plugin-cache
+          demo/capture.sh "$RUNNER_TEMP/capture"
+        env:
+          TF_PLUGIN_CACHE_DIR: ~/.terraform.d/plugin-cache
+          AUDIT: demo/audit-in-docker.sh
+          IMAGE: aws-resource-audit:ci
+      - name: Check what the audit reports about it
+        run: uv run pytest tests/test_cli.py
+        env:
+          DEMO_CAPTURE: ${{ runner.temp }}/capture
+
+  # Uses the action from this checkout against a live moto server, the way a user's workflow would.
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Start moto where a container can reach it
+        run: |
+          address=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+          uv run python demo/server.py --host 0.0.0.0 --port 18400 > "$RUNNER_TEMP/moto.log" 2>&1 &
+          timeout 60 bash -c "until grep -q 'moto is ready' '$RUNNER_TEMP/moto.log'; do sleep 1; done"
+          echo "AWS_ENDPOINT_URL=http://$address:18400" >> "$GITHUB_ENV"
+
+      - name: Audit, failing on medium
+        id: strict
+        continue-on-error: true
+        uses: ./
+        with:
+          config: demo/audit.yml
+          fail-on: medium
+          baseline: not-there/snapshot.json
+          output-dir: first
+      - name: Audit, failing on high, compared with the first run
+        id: lenient
+        uses: ./
+        with:
+          config: demo/audit.yml
+          baseline: first/snapshot.json
+          output-dir: second
+
+      - name: Check both results
+        run: |
+          test "$STRICT" = "failure threshold_reached 1"
+          test "$LENIENT" = "success passed 0"
+          test "$(jq '.changes.items | length' second/report.json)" = 0
+          jq -e '.complete and ([.findings[].rule] | index("volume-unattached"))' second/report.json
+        env:
+          STRICT: ${{ steps.strict.outcome }} ${{ steps.strict.outputs.outcome }} ${{ steps.strict.outputs.exit-code }}
+          LENIENT: ${{ steps.lenient.outcome }} ${{ steps.lenient.outputs.outcome }} ${{ steps.lenient.outputs.exit-code }}
