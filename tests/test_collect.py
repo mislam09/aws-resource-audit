@@ -310,6 +310,20 @@ def test_unreadable_tags_are_marked_unknown_not_empty(aws):
     assert [(g.field, g.resources) for g in entry.gaps] == [("tags", 2)]
 
 
+@pytest.mark.parametrize("type_", ["elb/target-group", "elb/classic-load-balancer"])
+def test_a_refused_call_for_the_tags_of_several_resources_counts_them_all(aws, type_):
+    for name in ("one", "two", "three"):
+        boto3.client("elbv2").create_target_group(Name=name, TargetType="lambda")
+        boto3.client("elb").create_load_balancer(
+            LoadBalancerName=name,
+            Listeners=[{"Protocol": "TCP", "LoadBalancerPort": 80, "InstancePort": 80}],
+            AvailabilityZones=[f"{EAST}a"],
+        )
+    clients = FaultyClients({("DescribeTags", EAST): always(403, "AccessDenied")})
+    (entry,) = collect(clients, [EAST], [type_]).gaps
+    assert [(g.field, g.resources) for g in entry.gaps] == [("tags", 3)]
+
+
 def test_buckets_outside_the_audited_regions_are_left_out(aws):
     s3 = boto3.client("s3")
     s3.create_bucket(Bucket="here")

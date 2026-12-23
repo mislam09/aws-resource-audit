@@ -124,7 +124,9 @@ def _message(error: Exception) -> str:
     return text.strip()[:400]
 
 
-def gap_from(error: Exception, operation: str = "", field_name: str = "") -> Gap:
+def gap_from(
+    error: Exception, operation: str = "", field_name: str = "", resources: int = 0
+) -> Gap:
     """Record a failure. One that nobody foresaw is a gap too, but its traceback is logged."""
     if isinstance(error, ClientError | UnexpectedReply):
         operation = error.operation_name
@@ -136,7 +138,7 @@ def gap_from(error: Exception, operation: str = "", field_name: str = "") -> Gap
         code=error_code(error),
         message=_message(error),
         field=field_name,
-        resources=1 if field_name else 0,
+        resources=resources,
     )
 
 
@@ -238,11 +240,16 @@ class Scope:
             f":{self.identity.account_id}:{resource}"
         )
 
-    def read_field(self, unknown: list[str], name: str, call: Callable[[], Any]) -> Any:
-        """Read one extra attribute. On failure, mark it unknown and keep the resource."""
+    def read_field(
+        self, unknown: list[str], name: str, call: Callable[[], Any], resources: int = 1
+    ) -> Any:
+        """Read one extra attribute, of as many resources as the call covers.
+
+        On failure, mark it unknown and keep the resources.
+        """
         try:
             return call()
         except Exception as error:
             unknown.append(name)
-            self.field_gaps.append(gap_from(error, field_name=name))
+            self.field_gaps.append(gap_from(error, field_name=name, resources=resources))
             return None

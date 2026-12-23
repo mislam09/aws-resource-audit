@@ -45,7 +45,9 @@ def load_balancers(scope: Scope) -> Iterator[Resource]:
     for batch in batched(items, _TAGS_PER_CALL):
         arns = [item["LoadBalancerArn"] for item in batch]
         shared: list[str] = []
-        tags_by_arn = scope.read_field(shared, "tags", partial(_tags_by_arn, scope, arns))
+        tags_by_arn = scope.read_field(
+            shared, "tags", partial(_tags_by_arn, scope, arns), len(arns)
+        )
         for item in batch:
             arn = item["LoadBalancerArn"]
             unknown = list(shared)
@@ -91,7 +93,9 @@ def target_groups(scope: Scope) -> Iterator[Resource]:
     for batch in batched(items, _TAGS_PER_CALL):
         arns = [item["TargetGroupArn"] for item in batch]
         shared: list[str] = []
-        tags_by_arn = scope.read_field(shared, "tags", partial(_tags_by_arn, scope, arns))
+        tags_by_arn = scope.read_field(
+            shared, "tags", partial(_tags_by_arn, scope, arns), len(arns)
+        )
         for item in batch:
             arn = item["TargetGroupArn"]
             unknown = list(shared)
@@ -131,7 +135,9 @@ def classic_load_balancers(scope: Scope) -> Iterator[Resource]:
     for batch in batched(items, _TAGS_PER_CALL):
         names = [item["LoadBalancerName"] for item in batch]
         unknown: list[str] = []
-        tags_by_name = scope.read_field(unknown, "tags", partial(_classic_tags, scope, names))
+        tags_by_name = scope.read_field(
+            unknown, "tags", partial(_classic_tags, scope, names), len(names)
+        )
         for item in batch:
             name = item["LoadBalancerName"]
             tags = (tags_by_name or {}).get(name, {})
