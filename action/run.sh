@@ -57,14 +57,17 @@ docker run --rm \
 
 outcome=
 complete=false
+next_baseline=false
 if [[ -f $INPUT_OUTPUT_DIR/report.json ]]; then
   outcome=$(jq -r .outcome "$INPUT_OUTPUT_DIR/report.json")
   complete=$(jq -r .complete "$INPUT_OUTPUT_DIR/report.json")
+  next_baseline=$(jq -r .next_baseline "$INPUT_OUTPUT_DIR/report.json")
   cat "$INPUT_OUTPUT_DIR/report.md" >>"$GITHUB_STEP_SUMMARY"
 fi
 {
   echo "outcome=$outcome"
   echo "complete=$complete"
+  echo "next-baseline=$next_baseline"
   echo "exit-code=$code"
 } >>"$GITHUB_OUTPUT"
 exit "$code"

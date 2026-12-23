@@ -32,9 +32,14 @@ outputs:
     value: ${{ steps.audit.outputs.outcome }}
   complete:
     description: >-
-      "true" if this run read everything. Only then is its snapshot a safe baseline: a change to
-      something the baseline lacks is never reported.
+      "true" if this run read everything.
     value: ${{ steps.audit.outputs.complete }}
+  next-baseline:
+    description: >-
+      "true" if this run's snapshot should be the baseline of the next run. It is "false" if this
+      run could not read something that may have changed since the current baseline. Keep that
+      baseline then, or the change is never reported.
+    value: ${{ steps.audit.outputs.next-baseline }}
   exit-code:
     description: Exit code of the audit.
     value: ${{ steps.audit.outputs.exit-code }}

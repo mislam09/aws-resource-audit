@@ -70,6 +70,9 @@ class Comparison:
     not_compared: list[NotEvaluated] = field(default_factory=list)
     # What this comparison covers and the baseline failed to read. A change there is invisible.
     baseline_gaps: list[Coverage] = field(default_factory=list)
+    # This snapshot failed to read something that may have changed since the baseline. If it took
+    # the baseline's place, that change would never be reported.
+    keep_baseline: bool = False
 
 
 def removal_severity(type_: str) -> Severity:
@@ -204,7 +207,36 @@ def compare(before: Snapshot, after: Snapshot) -> Comparison:
         key=lambda c: (-c.severity, c.rule, c.subject.type, c.subject.region, c.subject.arn)
     )
     result.not_compared = list(_not_compared(before, after))
+    result.keep_baseline = _shows_more(before, after)
     return result
+
+
+def _shows_more(before: Snapshot, after: Snapshot) -> bool:
+    """Whether ``before`` allows a later comparison to see changes that ``after`` would hide.
+
+    What neither could read does not count. Otherwise one bucket that is closed to the audit would
+    keep the first baseline in place for good.
+    """
+    unfinished = {(c.type, c.region) for c in after.coverage if c.status is not Status.COMPLETE}
+    if any(
+        c.status is Status.COMPLETE and (c.type, c.region) in unfinished for c in before.coverage
+    ):
+        return True
+    known = {r.arn: r for r in before.resources}
+    for resource in after.resources:
+        old = known.pop(resource.arn, None)
+        unread = set(resource.unknown)
+        if old is not None:
+            unread -= set(old.unknown)
+        elif before.status_of(resource.type, resource.region) is Status.COMPLETE:
+            # It is reported as new, together with its risky settings once those can be read.
+            unread.discard("tags")
+        else:
+            continue
+        if unread:
+            return True
+    # What is left was deleted, unless its type could not be listed to the end.
+    return any(unfinished & {(r.type, r.region), (r.type, GLOBAL)} for r in known.values())
 
 
 def _is_churn(resource: Resource) -> bool:

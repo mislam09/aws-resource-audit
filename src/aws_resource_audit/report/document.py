@@ -58,6 +58,7 @@ def render_json(report: Report) -> str:
         "outcome": report.outcome,
         "exit_code": int(report.outcome),
         "complete": report.complete,
+        "next_baseline": report.next_baseline,
         "fail_on": report.config.fail_on.label if report.config.fail_on is not None else None,
         "currency": report.config.prices.currency if report.config.prices else None,
         "counts": {s.label: report.count(s) for s in reversed(Severity)},

@@ -67,6 +67,11 @@ class Report:
         return self.comparison is None or not self.comparison.baseline_gaps
 
     @property
+    def next_baseline(self) -> bool:
+        """Whether the next audit should be compared with this snapshot, not with the baseline."""
+        return self.comparison is None or not self.comparison.keep_baseline
+
+    @property
     def outcome(self) -> Outcome:
         if self.over_threshold:
             return Outcome.THRESHOLD_REACHED
@@ -101,11 +106,21 @@ def build_report(
         report.comparison = compare(baseline, snapshot)
         report.comparison.changes = keep(report.comparison.changes)
         report.not_evaluated.extend(report.comparison.not_compared)
+    else:
+        report.not_evaluated.extend(
+            NotEvaluated("changes", region, "there was no baseline to compare with")
+            for region in snapshot.regions
+        )
     if state is not None:
         report.drift = detect(list(state), snapshot)
         report.drift.items = keep(report.drift.items)
         report.not_evaluated.extend(report.drift.not_compared)
     report.notes = _suppression_notes(report, today, used)
+    if not report.next_baseline:
+        report.notes.append(
+            "Keep the current baseline for the next audit. This one could not read something that "
+            "may have changed since"
+        )
     return report
 
 

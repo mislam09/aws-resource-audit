@@ -100,6 +100,21 @@ def test_a_gap_in_the_baseline_outside_this_audit_does_not_matter():
     assert build_report(after, Config(), TODAY, before).outcome is Outcome.PASSED
 
 
+def test_a_baseline_that_holds_more_than_the_snapshot_is_to_be_kept():
+    before = snapshot(volume(), captured_at=NOW - timedelta(days=1))
+    result = build_report(snapshot(broken=BROKEN), Config(), TODAY, before)
+    assert json.loads(render_json(result))["next_baseline"] is False
+    for render in (render_terminal, render_markdown, render_html):
+        assert "Keep the current baseline for the next audit" in render(result)
+
+
+def test_a_report_without_a_baseline_says_that_changes_were_not_checked():
+    result = report()
+    assert json.loads(render_json(result))["next_baseline"] is True
+    for render in (render_terminal, render_markdown, render_html):
+        assert "there was no baseline to compare with" in render(result)
+
+
 def test_an_analysis_that_was_not_run_is_absent_rather_than_empty():
     body = json.loads(render_json(report()))
     assert body["findings"] == []

@@ -1,5 +1,5 @@
 # Copy to .github/workflows/aws-audit.yml. Audits the account every weekday and compares it with
-# the last complete run and with Terraform.
+# an earlier run and with Terraform.
 name: AWS audit
 
 on:
@@ -22,8 +22,9 @@ jobs:
           role-to-assume: arn:aws:iam::111122223333:role/aws-resource-audit
           aws-region: us-east-1
 
-      # The last complete snapshot. The first run has none and reports no changes. GitHub deletes a
-      # cache that nothing has read for seven days, and then the next run is a first run again.
+      # The snapshot that an earlier run kept. The first run has none, and its report says that
+      # changes were not checked. GitHub deletes a cache that nothing has read for seven days, and
+      # then the next run is a first run again.
       - uses: actions/cache/restore@v6
         with:
           path: aws-audit-baseline
@@ -45,13 +46,15 @@ jobs:
           baseline: aws-audit-baseline/snapshot.json
           # terraform-state: terraform-state.json
 
-      # An incomplete snapshot must not become the baseline: what it lacks could change without
-      # any later run noticing. If something can never be read, name it in exclude_types.
-      - name: Keep a complete snapshot as the next baseline
-        if: always() && steps.audit.outputs.complete == 'true'
+      # The output is "false" if this run could not read something that may have changed since the
+      # current baseline. With this snapshot as the baseline, no later run would notice. Until it
+      # can be read, each run reports all changes since the current baseline. To start over
+      # instead, delete the aws-audit caches.
+      - name: Keep this snapshot as the next baseline
+        if: always() && steps.audit.outputs.next-baseline == 'true'
         run: mkdir -p aws-audit-baseline && cp aws-audit/snapshot.json aws-audit-baseline/
       - uses: actions/cache/save@v6
-        if: always() && steps.audit.outputs.complete == 'true'
+        if: always() && steps.audit.outputs.next-baseline == 'true'
         with:
           path: aws-audit-baseline
           key: aws-audit-${{ github.run_id }}

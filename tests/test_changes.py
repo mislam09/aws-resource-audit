@@ -114,6 +114,77 @@ def test_a_setting_that_an_older_version_did_not_record_is_not_a_change():
     assert compare(before, snapshot(template)).changes == []
 
 
+# --- Which snapshot the next comparison should start from
+
+
+VOLUME = ("ec2/volume", EAST)
+LOGS = resource("s3/bucket", "logs")
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "kept"),
+    [
+        # What the later one failed to read could change without anybody noticing.
+        (snapshot(), snapshot(broken={VOLUME: Status.FAILED}), True),
+        (snapshot(), snapshot(broken={VOLUME: Status.PARTIAL}), True),
+        (snapshot(LOGS), snapshot(replace(LOGS, unknown=("tags",))), True),
+        (
+            snapshot(replace(LOGS, unknown=("tags",))),
+            snapshot(replace(LOGS, unknown=("encryption", "tags"))),
+            True,
+        ),
+        (
+            snapshot(resource("ec2/volume", "vol-1"), broken={VOLUME: Status.PARTIAL}),
+            snapshot(broken={VOLUME: Status.PARTIAL}),
+            True,
+        ),
+        # Once it can be read, the new bucket is reported with whatever is risky about it.
+        (snapshot(), snapshot(replace(LOGS, unknown=("public_access_block",))), True),
+        # The older one does not hold it either.
+        (snapshot(broken={VOLUME: Status.FAILED}), snapshot(broken={VOLUME: Status.FAILED}), False),
+        (
+            snapshot(broken={VOLUME: Status.FAILED}),
+            snapshot(resource("ec2/volume", "vol-1"), broken={VOLUME: Status.PARTIAL}),
+            False,
+        ),
+        (
+            snapshot(replace(LOGS, unknown=("tags",))),
+            snapshot(replace(LOGS, unknown=("tags",))),
+            False,
+        ),
+        (
+            snapshot(broken={("s3/bucket", "global"): Status.FAILED}),
+            snapshot(replace(LOGS, unknown=("public_access_block",))),
+            False,
+        ),
+        # Tags do not matter to how a new resource is reported.
+        (snapshot(), snapshot(replace(LOGS, unknown=("tags",))), False),
+        # Deleted, although the older one did not know its region.
+        (snapshot(replace(LOGS, region="unknown", unknown=("region",))), snapshot(), False),
+        # The audit was told to read less, or more.
+        (
+            snapshot(),
+            snapshot(
+                replace(LOGS, region=WEST, unknown=("public_access_block",)), regions=(EAST, WEST)
+            ),
+            False,
+        ),
+        (
+            snapshot(LOGS, regions=(EAST, WEST)),
+            snapshot(regions=(EAST,), types=("ec2/volume",)),
+            False,
+        ),
+        (
+            snapshot(),
+            snapshot(regions=(EAST, WEST), broken={(VOLUME[0], WEST): Status.FAILED}),
+            False,
+        ),
+    ],
+)
+def test_the_baseline_is_kept_while_it_holds_something_the_new_snapshot_lacks(before, after, kept):
+    assert compare(before, after).keep_baseline is kept
+
+
 # --- Noise
 
 

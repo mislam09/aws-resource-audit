@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from builders import NOW, security_group, snapshot, tcp
+from builders import NOW, resource, security_group, snapshot, tcp
 
 from aws_resource_audit import snapshot as snapshots
 from aws_resource_audit.model import Snapshot, Status
@@ -95,28 +96,59 @@ def three_days() -> list[Snapshot]:
     ]
 
 
-def test_a_change_made_during_an_incomplete_run_is_reported_by_the_next_one(runner):
+def run_scheduled(runner: Runner, days: list[Snapshot]) -> list[tuple[int, str, str]]:
     """The chain that examples/scheduled-audit.yml makes: each run is compared with the last
     snapshot that was kept."""
     workflow = yaml.safe_load((ROOT / "examples" / "scheduled-audit.yml").read_text())
     steps = workflow["jobs"]["audit"]["steps"]
     keep = next(s for s in steps if "cp " in s.get("run", ""))
     save = next(s for s in steps if "cache/save" in s.get("uses", ""))
-    assert keep["if"] == save["if"] == "always() && steps.audit.outputs.complete == 'true'"
+    assert keep["if"] == save["if"] == "always() && steps.audit.outputs.next-baseline == 'true'"
 
     outcomes = []
-    for day in three_days():
+    for number, day in enumerate(days, 1):
         snapshots.write(day, runner.workspace / "today.json")
         run = runner.run(snapshot="today.json", baseline="aws-audit-baseline/snapshot.json")
-        outcomes.append((run.code, run.outputs["outcome"], run.outputs["complete"]))
-        if run.outputs["complete"] == "true":
+        outcomes.append((run.code, run.outputs["complete"], run.outputs["next-baseline"]))
+        shutil.copy(runner.workspace / "aws-audit" / "report.md", runner.temp / f"day-{number}.md")
+        if run.outputs["next-baseline"] == "true":
             subprocess.run(["bash", "-ec", keep["run"]], cwd=runner.workspace, check=True)
-    assert outcomes == [
-        (0, "passed", "true"),
-        (3, "incomplete", "false"),
-        (1, "threshold_reached", "true"),
+    return outcomes
+
+
+def test_a_change_made_during_an_incomplete_run_is_reported_by_the_next_one(runner):
+    assert run_scheduled(runner, three_days()) == [
+        (0, "true", "true"),
+        (3, "false", "false"),
+        (1, "true", "true"),
     ]
-    assert "Changed ingress" in (runner.workspace / "aws-audit" / "report.md").read_text()
+    assert "Changed ingress" in (runner.temp / "day-3.md").read_text()
+
+
+def test_one_setting_that_can_never_be_read_does_not_stop_change_reports(runner):
+    locked = resource("s3/bucket", "locked", unknown=("public_access_block",))
+    private, public = (
+        resource(
+            "rds/db-instance",
+            "main",
+            config={"publicly_accessible": value, "security_groups": []},
+            observed={"state": "available"},
+        )
+        for value in (False, True)
+    )
+    days = [
+        snapshot(locked, database, captured_at=NOW - timedelta(days=age))
+        for age, database in ((3, private), (2, public), (1, public))
+    ]
+    assert run_scheduled(runner, days) == [
+        (3, "false", "true"),
+        (1, "false", "true"),
+        (3, "false", "true"),
+    ]
+    first, second, third = ((runner.temp / f"day-{n}.md").read_text() for n in (1, 2, 3))
+    assert "there was no baseline to compare with" in first
+    assert "Changed publicly\\_accessible" in second
+    assert "No meaningful changes" in third
 
 
 @pytest.mark.parametrize(
@@ -145,7 +177,10 @@ def test_a_report_from_an_earlier_step_is_not_taken_for_this_run(runner):
     old.parent.mkdir(exist_ok=True)
     old.write_text('{"outcome": "passed", "complete": true}')
     run = runner.run(snapshot="not-there.json")
-    assert (run.code, run.outputs) == (2, {"outcome": "", "complete": "false", "exit-code": "2"})
+    assert (run.code, run.outputs) == (
+        2,
+        {"outcome": "", "complete": "false", "next-baseline": "false", "exit-code": "2"},
+    )
 
 
 @pytest.mark.parametrize("folder", ["/srv/out", "../out", ""])

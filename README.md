@@ -39,9 +39,10 @@ uv run aws-resource-audit audit --profile audit --region us-east-1 --region eu-w
 ```
 
 `-o` writes `report.html`, `report.md`, `report.json` and `snapshot.json`. Keep the snapshot and pass
-it as `--baseline` next time to see what changed. If the run was incomplete, keep the older baseline
-instead: a change to something the baseline lacks cannot be seen. Snapshots list your infrastructure, so store them
-as carefully as you would any internal document.
+it as `--baseline` next time to see what changed. If the report says to keep the current baseline, pass
+that one again. The run could not read something that may have changed, and a change to something the
+baseline lacks cannot be seen. Snapshots list your infrastructure, so store them as carefully as you
+would any internal document.
 
 To install the command, run `uv tool install .` in the clone. To use a container instead:
 
@@ -128,8 +129,9 @@ Create the role with [this trust policy](iam/github-oidc-trust-policy.json) and
 [this permission policy](iam/read-only-policy.json).
 
 [examples/scheduled-audit.yml](examples/scheduled-audit.yml) is a complete workflow that also keeps
-the last complete snapshot as the next baseline. [action.yml](action.yml) lists every input. The job summary
-and artifacts describe your infrastructure, so run it in a private repository.
+the snapshot for the next run to compare with, unless the run could not read something that may have
+changed. [action.yml](action.yml) lists every input and output. The job summary and
+artifacts describe your infrastructure, so run it in a private repository.
 
 ## How it works
 
@@ -143,7 +145,9 @@ concurrency and adaptive retries. If one is denied, throttled or unreachable, or
 something that is not AWS, such as a proxy's block page, the audit goes on and the report says what is
 missing. Every later step consults that record. A region that failed is not
 shown as deleted resources, a check whose inputs are incomplete is listed as not checked, and an
-incomplete audit, or a comparison with an incomplete baseline, has its own exit code.
+incomplete audit, or a comparison with an incomplete baseline, has its own exit code. A resource with
+a setting that Terraform records and the audit could not read does not count as matching. If the tags
+that would name a resource's owner could not be read, the report says so.
 
 **Comparison works on normalised settings.** AWS and Terraform write the same thing differently: rule
 order, `-1` against `all`, a rule inside a group or as its own resource, provider default tags. Both
@@ -174,6 +178,9 @@ environment variables only the names are kept.
   IAM policies are not read, so a change that makes a bucket public through them is not reported.
 - The account-level S3 public access block is not read. While it is on, a bucket that loses its own
   block is not exposed, and the change is still ranked high.
+- If the audit loses access to something the baseline holds, or cannot read all settings of a new
+  resource, the baseline is kept until it can. Each run then reports every change since that baseline,
+  including those already reported. Start over with a new baseline if the loss is permanent.
 - A resource that is deleted while the audit runs can be listed and then not be found. That is
   recorded as a gap, and the run counts as incomplete.
 - Drift is measured against the state file, that is, the last applied configuration. It does not
