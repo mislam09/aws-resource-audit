@@ -9,7 +9,6 @@ build/
 
 # OpenTofu and Terraform working files
 .terraform/
-.terraform.lock.hcl
 *.tfstate.backup
 
 # Audit output

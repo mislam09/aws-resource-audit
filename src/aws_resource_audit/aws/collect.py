@@ -23,9 +23,9 @@ from aws_resource_audit.aws.session import (
     gap_from,
     identify,
 )
+from aws_resource_audit.config import ALL_REGIONS
 from aws_resource_audit.model import GLOBAL, Coverage, Gap, Resource, Snapshot, Status
 
-ALL_REGIONS = "all"
 # Used only to authenticate and to list regions when the configuration names none.
 _HOME_REGION = "us-east-1"
 

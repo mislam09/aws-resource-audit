@@ -11,7 +11,12 @@ from botocore.exceptions import ClientError
 from aws_resource_audit.aws import ownership
 from aws_resource_audit.aws.session import Scope, error_code
 from aws_resource_audit.model import Resource
-from aws_resource_audit.normalise import aws_tags, role_name, timestamp
+from aws_resource_audit.normalise import (
+    aws_tags,
+    public_access_guards,
+    role_name,
+    timestamp,
+)
 
 
 def db_instances(scope: Scope) -> Iterator[Resource]:
@@ -119,16 +124,6 @@ def _encryption(found: dict[str, Any] | None) -> dict[str, Any] | None:
     return {"algorithm": default.get("SSEAlgorithm"), "kms_key_id": default.get("KMSMasterKeyID")}
 
 
-def _public_access(found: dict[str, Any] | None) -> dict[str, bool]:
-    block = (found or {}).get("PublicAccessBlockConfiguration", {})
-    return {
-        "block_public_acls": block.get("BlockPublicAcls", False),
-        "block_public_policy": block.get("BlockPublicPolicy", False),
-        "ignore_public_acls": block.get("IgnorePublicAcls", False),
-        "restrict_public_buckets": block.get("RestrictPublicBuckets", False),
-    }
-
-
 def _bucket(scope: Scope, listed: dict[str, Any]) -> Resource | None:
     name = listed["Name"]
     unknown: list[str] = []
@@ -153,7 +148,11 @@ def _bucket(scope: Scope, listed: dict[str, Any]) -> Resource | None:
     public_access = scope.read_field(
         unknown,
         "public_access_block",
-        lambda: _public_access(_or_none(client.get_public_access_block, Bucket=name)),
+        lambda: public_access_guards(
+            (_or_none(client.get_public_access_block, Bucket=name) or {}).get(
+                "PublicAccessBlockConfiguration", {}
+            )
+        ),
     )
     encryption = scope.read_field(
         unknown,

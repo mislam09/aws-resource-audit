@@ -60,7 +60,9 @@ def load_balancers(scope: Scope) -> Iterator[Resource]:
                 config={
                     "name": item["LoadBalancerName"],
                     "kind": item["Type"],
-                    "scheme": item.get("Scheme"),
+                    # Gateway load balancers have no scheme. The others are public by default.
+                    "scheme": item.get("Scheme")
+                    or (None if item["Type"] == "gateway" else "internet-facing"),
                     "vpc_id": item.get("VpcId"),
                     "ip_address_type": item.get("IpAddressType"),
                     "subnets": sorted(z["SubnetId"] for z in item.get("AvailabilityZones", [])),

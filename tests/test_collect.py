@@ -17,7 +17,7 @@ from aws_resource_audit import snapshot as snapshots
 from aws_resource_audit.aws import collect as collect_module
 from aws_resource_audit.aws.collect import RESOURCE_TYPES, collect
 from aws_resource_audit.aws.session import Clients, Identity, gap_from
-from aws_resource_audit.errors import AuditError
+from aws_resource_audit.errors import AccessError
 from aws_resource_audit.model import Snapshot, Status
 
 EAST, WEST = "us-east-1", "us-west-2"
@@ -216,7 +216,7 @@ def test_terminated_instances_are_not_inventory(aws):
 
 def test_rejected_credentials_stop_the_audit(aws):
     clients = FaultyClients({("GetCallerIdentity", EAST): always(403, "InvalidClientTokenId")})
-    with pytest.raises(AuditError, match="cannot authenticate"):
+    with pytest.raises(AccessError, match="cannot authenticate"):
         collect(clients, [EAST])
 
 

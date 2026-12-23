@@ -38,6 +38,19 @@ def role_name(arn_or_name: str | None) -> str | None:
     return arn_or_name.rsplit("/", 1)[-1] if arn_or_name else None
 
 
+_GUARDS = {
+    "BlockPublicAcls": "block_public_acls",
+    "BlockPublicPolicy": "block_public_policy",
+    "IgnorePublicAcls": "ignore_public_acls",
+    "RestrictPublicBuckets": "restrict_public_buckets",
+}
+
+
+def public_access_guards(settings: Mapping[str, Any]) -> list[str]:
+    """The S3 public access guards that are on, from either the API's names or Terraform's."""
+    return [name for key, name in _GUARDS.items() if settings.get(key) or settings.get(name)]
+
+
 def cidr(value: str) -> str:
     try:
         return str(ipaddress.ip_network(value, strict=False))

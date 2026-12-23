@@ -17,7 +17,7 @@ from botocore.parsers import ResponseParserError
 
 from aws_resource_audit import __version__
 from aws_resource_audit.aws.access import guard
-from aws_resource_audit.errors import AuditError
+from aws_resource_audit.errors import AccessError
 from aws_resource_audit.model import Gap
 
 # ResponseParserError is raised for a reply that is not from AWS, such as a proxy's error page.
@@ -134,7 +134,7 @@ def identify(clients: Clients, region: str) -> Identity:
     try:
         caller = clients.get("sts", region).get_caller_identity()
     except AwsError as error:
-        raise AuditError(f"cannot authenticate to AWS: {_message(error)}") from error
+        raise AccessError(f"cannot authenticate to AWS: {_message(error)}") from error
     return Identity(account_id=caller["Account"], partition=caller["Arn"].split(":")[1])
 
 
@@ -142,14 +142,14 @@ def make_clients(profile: str | None, max_attempts: int, connections: int) -> Cl
     try:
         return Clients(profile, max_attempts, connections)
     except ProfileNotFound as error:
-        raise AuditError(str(error)) from error
+        raise AccessError(str(error)) from error
 
 
 def enabled_regions(clients: Clients, home: str) -> list[str]:
     try:
         found = clients.get("ec2", home).describe_regions()["Regions"]
     except AwsError as error:
-        raise AuditError(
+        raise AccessError(
             f"cannot list the account's regions ({error_code(error)}): {_message(error)}. "
             "Name the regions in the configuration instead of using 'all'."
         ) from error

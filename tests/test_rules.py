@@ -1,0 +1,419 @@
+"""Each rule is tested for what it must report and, as importantly, what it must leave alone."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from builders import NOW, interface, resource, security_group, snapshot, tcp
+
+from aws_resource_audit.analysis.findings import Confidence, Finding
+from aws_resource_audit.analysis.rules import analyse
+from aws_resource_audit.config import Config, Prices, RequiredTag, TagPolicy
+from aws_resource_audit.model import Manager, Resource, Snapshot, Status
+
+TAGGED = {"Owner": "platform"}
+
+
+def days_ago(days: int) -> str:
+    return (NOW - timedelta(days=days)).isoformat()
+
+
+def found(snap: Snapshot, rule: str, config: Config | None = None, **kwargs) -> list[Finding]:
+    return [f for f in analyse(snap, config or Config(), **kwargs).findings if f.rule == rule]
+
+
+def volume(id_: str = "vol-1", state: str = "available", age: int = 100, **kwargs) -> Resource:
+    kwargs.setdefault("tags", TAGGED)
+    return resource(
+        "ec2/volume",
+        id_,
+        config={"size_gib": 100, "volume_type": "gp3"},
+        observed={"state": state, "created_at": days_ago(age), "attached_to": []},
+        **kwargs,
+    )
+
+
+def instance(state: str, reason: str | None = None, **kwargs) -> Resource:
+    return resource(
+        "ec2/instance",
+        "i-1",
+        observed={"state": state, "state_reason": reason, "volumes": ["vol-1"]},
+        **kwargs,
+    )
+
+
+# --- Instances and volumes
+
+
+def test_instance_stopped_long_ago_is_reported_with_its_age_and_storage():
+    stopped = instance("stopped", "User initiated (2026-04-22 12:00:00 GMT)")
+    (finding,) = found(snapshot(stopped, volume(state="in-use")), "instance-stopped")
+    assert finding.evidence[0] == "Stopped for 40 days, since 2026-04-22"
+    assert "100 GiB" in finding.evidence[1]
+    assert finding.confidence is Confidence.MEDIUM
+
+
+def test_recently_stopped_instance_is_left_alone():
+    stopped = instance("stopped", "User initiated (2026-05-30 12:00:00 GMT)")
+    assert found(snapshot(stopped), "instance-stopped") == []
+
+
+def test_instance_without_a_stop_time_is_reported_with_low_confidence():
+    (finding,) = found(snapshot(instance("stopped", "")), "instance-stopped")
+    assert finding.confidence is Confidence.LOW
+
+
+def test_stopped_instance_in_a_warm_pool_is_left_alone():
+    pooled = instance(
+        "stopped",
+        "User initiated (2025-01-01 00:00:00 GMT)",
+        managed_by=Manager("auto-scaling-group", "web"),
+    )
+    assert found(snapshot(pooled), "instance-stopped") == []
+
+
+def test_unattached_volume_does_not_claim_to_know_when_it_was_detached():
+    (finding,) = found(snapshot(volume()), "volume-unattached")
+    assert "Created 100 days ago; AWS does not record when it was last attached" in finding.evidence
+    assert finding.confidence is Confidence.MEDIUM
+
+
+def test_volume_unattached_in_the_baseline_too_is_reported_with_high_confidence():
+    baseline = snapshot(volume(), captured_at=NOW - timedelta(days=30))
+    (finding,) = found(snapshot(volume()), "volume-unattached", baseline=baseline)
+    assert finding.confidence is Confidence.HIGH
+    assert any("2026-05-02" in e for e in finding.evidence)
+
+
+def test_volume_attached_in_the_baseline_gains_no_confidence():
+    baseline = snapshot(volume(state="in-use"), captured_at=NOW - timedelta(days=30))
+    (finding,) = found(snapshot(volume()), "volume-unattached", baseline=baseline)
+    assert finding.confidence is Confidence.MEDIUM
+
+
+def test_new_and_attached_volumes_are_left_alone():
+    snap = snapshot(volume("vol-new", age=2), volume("vol-used", state="in-use"))
+    assert found(snap, "volume-unattached") == []
+
+
+def test_kubernetes_volume_is_low_confidence():
+    claim = volume(tags={**TAGGED, "kubernetes.io/created-for/pvc/name": "data-postgres-0"})
+    (finding,) = found(snapshot(claim), "volume-unattached")
+    assert finding.confidence is Confidence.LOW
+
+
+# --- Security groups
+
+
+def test_group_on_an_interface_is_in_use():
+    snap = snapshot(security_group("sg-1"), interface("eni-1", "sg-1"))
+    assert found(snap, "security-group-unused") == []
+
+
+def test_group_named_by_a_rule_of_a_group_in_use_is_in_use():
+    """Deleting sg-bastion would fail, and its members may come and go."""
+    snap = snapshot(
+        security_group("sg-app", [tcp(22, "sg-bastion")]),
+        security_group("sg-bastion", [tcp(22, "sg-vpn")]),
+        security_group("sg-vpn"),
+        interface("eni-1", "sg-app"),
+    )
+    assert found(snap, "security-group-unused") == []
+
+
+def test_unused_groups_that_only_name_each_other_are_reported_with_low_confidence():
+    snap = snapshot(
+        security_group("sg-a", [tcp(80, "sg-b")]),
+        security_group("sg-b", [tcp(80, "sg-a")]),
+        security_group("sg-used"),
+        interface("eni-1", "sg-used"),
+    )
+    findings = found(snap, "security-group-unused")
+    assert {f.subject.id for f in findings} == {"sg-a", "sg-b"}
+    assert {f.confidence for f in findings} == {Confidence.LOW}
+
+
+def test_a_group_that_names_itself_is_still_unused():
+    (finding,) = found(
+        snapshot(security_group("sg-1", [tcp(5432, "sg-1")])), "security-group-unused"
+    )
+    assert finding.confidence is Confidence.MEDIUM
+
+
+@pytest.mark.parametrize(
+    "type_", ["ec2/launch-template", "lambda/function", "rds/db-instance", "elb/load-balancer"]
+)
+def test_group_named_by_something_without_an_interface_is_in_use(type_):
+    user = resource(
+        type_,
+        "x",
+        config={"security_groups": ["sg-1"], "listeners": []},
+        observed={"log_group": "x"},
+    )
+    assert found(snapshot(security_group("sg-1"), user), "security-group-unused") == []
+
+
+def test_default_group_is_not_reported():
+    default = security_group("sg-1", name="default", managed_by=Manager("aws-default", ""))
+    analysis = analyse(snapshot(default), Config())
+    assert analysis.findings == []
+
+
+def test_groups_are_not_judged_when_interfaces_could_not_be_listed():
+    snap = snapshot(
+        security_group("sg-1"),
+        broken={("ec2/network-interface", "us-east-1"): Status.FAILED},
+    )
+    analysis = analyse(snap, Config(tags=TagPolicy(exempt=("*",))))
+    assert analysis.findings == []
+    reasons = {n.check: n.reason for n in analysis.not_evaluated}
+    assert (
+        "ec2/network-interface was not listed (access-denied)" in reasons["security-group-unused"]
+    )
+
+
+def test_a_failed_region_does_not_stop_the_rule_in_another():
+    snap = snapshot(
+        security_group("sg-east"),
+        security_group("sg-west", region="us-west-2"),
+        regions=("us-east-1", "us-west-2"),
+        broken={("ec2/network-interface", "us-east-1"): Status.PARTIAL},
+    )
+    (finding,) = found(snap, "security-group-unused")
+    assert finding.subject.id == "sg-west"
+
+
+# --- Snapshots
+
+
+def ebs_snapshot(age: int = 400, description: str = "", **kwargs) -> Resource:
+    source = kwargs.pop("source", "vol-1")
+    return resource(
+        "ec2/snapshot",
+        "snap-1",
+        config={"volume_id": source, "volume_size_gib": 100, "description": description},
+        observed={"created_at": days_ago(age)},
+        **kwargs,
+    )
+
+
+MADE_FOR_IMAGE = "Created by CreateImage(i-0123456789abcdef0) for ami-0aaaaaaaaaaaaaaaa"
+
+
+def image(*snapshots: str) -> Resource:
+    return resource("ec2/image", "ami-0aaaaaaaaaaaaaaaa", config={"snapshots": list(snapshots)})
+
+
+def snapshot_findings(*resources: Resource) -> list[Finding]:
+    findings = analyse(snapshot(*resources), Config()).findings
+    return [f for f in findings if f.rule.startswith("snapshot-")]
+
+
+def test_snapshot_behind_an_image_is_left_alone_however_old():
+    assert snapshot_findings(ebs_snapshot(age=2000), image("snap-1")) == []
+
+
+def test_snapshot_whose_image_was_deregistered_is_orphaned_even_when_new():
+    (finding,) = snapshot_findings(ebs_snapshot(age=1, description=MADE_FOR_IMAGE))
+    assert (finding.rule, finding.confidence) == ("snapshot-orphaned", Confidence.HIGH)
+
+
+def test_snapshot_copied_for_an_image_is_recognised():
+    copied = "Copied for DestinationAmi ami-0bbbbbbbbbbbbbbbb from SourceAmi ami-0ccc for Source"
+    (finding,) = snapshot_findings(ebs_snapshot(description=copied, source="vol-ffffffff"))
+    assert finding.rule == "snapshot-orphaned"
+
+
+def test_old_snapshot_of_a_deleted_volume_warns_that_it_may_be_the_last_copy():
+    (finding,) = snapshot_findings(ebs_snapshot())
+    assert finding.confidence is Confidence.LOW
+    assert any("may be the last copy" in e for e in finding.evidence)
+
+
+def test_copied_snapshot_is_not_said_to_have_lost_its_volume():
+    (finding,) = snapshot_findings(ebs_snapshot(source="vol-ffffffff"))
+    assert not any("no longer exists" in e for e in finding.evidence)
+
+
+def test_snapshot_from_a_backup_policy_is_left_alone():
+    managed = ebs_snapshot(managed_by=Manager("lifecycle-policy", "policy-1"))
+    assert snapshot_findings(managed) == []
+
+
+# --- Load balancers, target groups and gateways
+
+
+def balancer(*actions: str) -> Resource:
+    listeners = [{"port": 443, "protocol": "HTTPS", "default_actions": list(actions)}]
+    return resource(
+        "elb/load-balancer",
+        "web",
+        config={"listeners": listeners if actions else [], "security_groups": []},
+    )
+
+
+def target_group(registered: int, lb: Resource | None = None, **kwargs) -> Resource:
+    return resource(
+        "elb/target-group",
+        "tg",
+        observed={
+            "load_balancers": [lb.arn] if lb else [],
+            "targets": {"registered": registered, "healthy": 0},
+        },
+        **kwargs,
+    )
+
+
+def test_balancer_without_targets_is_idle():
+    lb = balancer("forward")
+    assert len(found(snapshot(lb, target_group(0, lb)), "load-balancer-idle")) == 1
+
+
+def test_balancer_with_unhealthy_targets_is_broken_not_idle():
+    lb = balancer("forward")
+    assert found(snapshot(lb, target_group(2, lb)), "load-balancer-idle") == []
+
+
+@pytest.mark.parametrize("action", ["redirect", "fixed-response"])
+def test_balancer_that_answers_by_itself_is_not_idle(action):
+    assert found(snapshot(balancer(action)), "load-balancer-idle") == []
+
+
+def test_balancer_is_not_judged_when_target_health_was_denied():
+    lb = balancer("forward")
+    group = resource(
+        "elb/target-group",
+        "tg",
+        observed={"load_balancers": [lb.arn], "targets": None},
+        unknown=("targets",),
+    )
+    analysis = analyse(snapshot(lb, group), Config())
+    assert not [f for f in analysis.findings if f.rule == "load-balancer-idle"]
+    assert [n.check for n in analysis.not_evaluated] == ["load-balancer-idle"]
+
+
+def test_target_group_with_no_balancer_is_orphaned():
+    assert len(found(snapshot(target_group(0)), "target-group-unattached")) == 1
+
+
+def nat_gateway(state: str = "available") -> Resource:
+    return resource("ec2/nat-gateway", "nat-1", observed={"state": state})
+
+
+def route_table(target: str) -> Resource:
+    return resource(
+        "ec2/route-table",
+        "rtb-1",
+        config={"routes": [{"destination": "0.0.0.0/0", "target": target}]},
+    )
+
+
+def test_nat_gateway_is_reported_only_without_a_route():
+    assert len(found(snapshot(nat_gateway(), route_table("igw-1")), "nat-gateway-unrouted")) == 1
+    assert found(snapshot(nat_gateway(), route_table("nat-1")), "nat-gateway-unrouted") == []
+
+
+# --- Log groups
+
+
+def log_group(name: str) -> Resource:
+    return resource("logs/log-group", name, config={}, observed={"stored_bytes": 2**20}, name=name)
+
+
+def function(name: str, group: str) -> Resource:
+    return resource(
+        "lambda/function", name, config={"security_groups": []}, observed={"log_group": group}
+    )
+
+
+def test_log_groups_of_deleted_functions_are_orphaned():
+    snap = snapshot(
+        log_group("/aws/lambda/gone"),
+        log_group("/aws/lambda/live"),
+        log_group("/aws/lambda/shared"),
+        log_group("/aws/lambda/us-east-1.edge"),
+        log_group("app/requests"),
+        function("live", "/aws/lambda/live"),
+        # A function can be told to log to a group that is not named after it.
+        function("other", "/aws/lambda/shared"),
+    )
+    assert [f.subject.id for f in found(snap, "log-group-orphaned")] == ["/aws/lambda/gone"]
+
+
+# --- Tags
+
+POLICY = Config(tags=TagPolicy((RequiredTag("Owner"), RequiredTag("Environment", ("dev", "prod")))))
+
+
+def tag_findings(resource_: Resource, config: Config = POLICY) -> list[Finding]:
+    findings = analyse(snapshot(resource_), config).findings
+    return [f for f in findings if f.category == "tagging"]
+
+
+def test_untagged_and_incomplete_are_different_findings():
+    (untagged,) = tag_findings(volume(state="in-use", tags={}))
+    (partial,) = tag_findings(volume(state="in-use", tags={"Name": "x", "Owner": "a"}))
+    assert (untagged.rule, partial.rule) == ("untagged", "tag-policy")
+    assert partial.evidence == ("Required tag 'Environment' is missing",)
+
+
+def test_reserved_tags_do_not_count_as_tagged():
+    tags = {"aws:cloudformation:stack-id": "arn"}
+    (finding,) = tag_findings(volume(state="in-use", tags=tags), Config())
+    assert finding.rule == "untagged"
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({"owner": "a", "Environment": "dev"}, "case-sensitive"),
+        ({"Owner": " ", "Environment": "dev"}, "is empty"),
+        ({"Owner": "a", "Environment": "Prod"}, "is 'Prod', expected one of: dev, prod"),
+    ],
+)
+def test_tag_policy_explains_the_violation(tags, expected):
+    (finding,) = tag_findings(volume(state="in-use", tags=tags))
+    assert expected in finding.evidence[0]
+
+
+def test_unreadable_tags_are_not_called_missing():
+    bucket = resource("s3/bucket", "b", unknown=("tags",))
+    analysis = analyse(snapshot(bucket), POLICY)
+    assert analysis.findings == []
+    assert analysis.not_evaluated[0].check == "tag-policy"
+
+
+def test_things_nobody_tags_are_exempt():
+    snap = snapshot(
+        interface("eni-1", "sg-1"),
+        log_group("/aws/rds/instance/main/postgresql"),
+        security_group("sg-1", name="default", managed_by=Manager("aws-default", "")),
+    )
+    assert [f for f in analyse(snap, POLICY).findings if f.category == "tagging"] == []
+
+
+# --- Cost
+
+
+def test_no_cost_without_a_price():
+    (finding,) = found(snapshot(volume()), "volume-unattached")
+    assert finding.monthly_cost is None
+
+
+def test_cost_comes_from_the_configured_price():
+    prices = Prices(volume_gib_month={"gp3": Decimal("0.08")})
+    (finding,) = found(snapshot(volume()), "volume-unattached", Config(prices=prices))
+    assert finding.monthly_cost == Decimal("8.00")
+
+
+def test_stopped_instance_has_no_cost_when_one_of_its_volumes_has_no_price():
+    old = instance("stopped", "User initiated (2025-01-01 00:00:00 GMT)")
+    old.observed["volumes"].append("vol-2")
+    magnetic = volume("vol-2", state="in-use")
+    magnetic.config["volume_type"] = "standard"
+    prices = Prices(volume_gib_month={"gp3": Decimal("0.08")})
+    snap = snapshot(old, volume(state="in-use"), magnetic)
+    (finding,) = found(snap, "instance-stopped", Config(prices=prices))
+    assert finding.monthly_cost is None
