@@ -335,7 +335,7 @@ def target_group(registered: int, lb: Resource | None = None, **kwargs) -> Resou
         "tg",
         observed={
             "load_balancers": [lb.arn] if lb else [],
-            "targets": {"registered": registered, "healthy": 0},
+            "targets": {"registered": registered},
         },
         **kwargs,
     )
@@ -356,7 +356,7 @@ def test_balancer_without_targets_is_idle(listeners):
     assert len(found(snapshot(lb, target_group(0, lb)), "load-balancer-idle")) == 1
 
 
-def test_balancer_with_unhealthy_targets_is_broken_not_idle():
+def test_balancer_with_registered_targets_is_not_idle():
     lb = balancer(["forward"])
     assert found(snapshot(lb, target_group(2, lb)), "load-balancer-idle") == []
 

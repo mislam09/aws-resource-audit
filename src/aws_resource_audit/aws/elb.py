@@ -80,10 +80,10 @@ def load_balancers(scope: Scope) -> Iterator[Resource]:
             )
 
 
-def _target_health(scope: Scope, arn: str) -> dict[str, int]:
+def _targets(scope: Scope, arn: str) -> dict[str, int]:
+    """Unhealthy ones count too: a group whose targets all fail is broken, not unused."""
     found = scope.client("elbv2").describe_target_health(TargetGroupArn=arn)
-    states = [t["TargetHealth"]["State"] for t in found["TargetHealthDescriptions"]]
-    return {"registered": len(states), "healthy": states.count("healthy")}
+    return {"registered": len(found["TargetHealthDescriptions"])}
 
 
 def target_groups(scope: Scope) -> Iterator[Resource]:
@@ -114,9 +114,7 @@ def target_groups(scope: Scope) -> Iterator[Resource]:
                 },
                 observed={
                     "load_balancers": sorted(item.get("LoadBalancerArns", [])),
-                    "targets": scope.read_field(
-                        unknown, "targets", partial(_target_health, scope, arn)
-                    ),
+                    "targets": scope.read_field(unknown, "targets", partial(_targets, scope, arn)),
                 },
                 managed_by=ownership.from_tags(tags),
                 unknown=tuple(unknown),
