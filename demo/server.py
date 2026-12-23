@@ -32,8 +32,8 @@ from moto.server import ThreadedMotoServer
 def fill_in_ownership() -> None:
     """Return two fields that AWS sends and moto leaves out.
 
-    They say who owns a resource. Without them, an instance's own disk and a NAT gateway's
-    interface look like things somebody created and forgot.
+    They say who owns a resource. Without them, a NAT gateway's interface looks unattached, and the
+    disk of every instance that Auto Scaling starts looks like something somebody created.
     """
 
     def delete_on_termination(attachment: Any) -> bool:

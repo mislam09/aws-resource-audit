@@ -7,7 +7,8 @@ A small team's AWS account, simulated by [moto](https://docs.getmoto.org) on thi
   rules are declared in all three ways the AWS provider allows.
 - `server.py` starts moto with leftovers from earlier: an instance stopped months ago, an unattached
   volume, the snapshot of a deregistered image and others. It sets the clock back while it creates
-  them, so their ages are real to the audit.
+  them, so their ages are real to the audit. It also fills in two fields that AWS sends and moto
+  leaves out: `DeleteOnTermination` on volume attachments, and the owner of NAT gateway interfaces.
 - `by_hand.py` makes the changes that Terraform does not know about. It refuses to run against
   anything but this machine.
 - `capture.sh` runs all of that with OpenTofu and saves two snapshots and the state.

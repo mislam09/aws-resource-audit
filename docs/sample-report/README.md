@@ -8,8 +8,15 @@ account was involved.
 - [report.html](report.html): the HTML page (download it to open it)
 - [report.txt](report.txt): the terminal output
 
-The two S3 buckets are reported as untagged because moto drops the tags that the AWS provider sends
-when it creates a bucket.
+moto differs from AWS in two ways that matter here:
+
+- It drops the tags that the AWS provider sends when it creates a bucket, so the two S3 buckets are
+  reported as untagged.
+- It leaves out two fields that say who owns a resource: whether a volume is deleted along with its
+  instance, and that a NAT gateway's network interface belongs to AWS. AWS sends both, so
+  [demo/server.py](../../demo/server.py) fills them in. Without them, the report would also list the
+  NAT gateway's interface as unattached, and the disks of instances that Auto Scaling started or
+  replaced as changes.
 
 To regenerate it:
 
