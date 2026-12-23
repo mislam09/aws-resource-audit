@@ -3,13 +3,29 @@
 set -euo pipefail
 
 cd "$GITHUB_WORKSPACE"
+
+refuse() {
+  echo "::error::$1"
+  exit 2
+}
+case $INPUT_OUTPUT_DIR in
+  "" | /* | *..*) refuse "output-dir must be a folder inside the workspace" ;;
+esac
+# "-ef" compares the files themselves, so it does not matter how the paths are written.
+for file in "$INPUT_BASELINE" "$INPUT_SNAPSHOT"; do
+  if [[ $file -ef $INPUT_OUTPUT_DIR/snapshot.json ]]; then
+    refuse "$file is where this run writes its own snapshot. Copy it to another folder first."
+  fi
+done
+
 arguments=(audit --output-dir "$INPUT_OUTPUT_DIR")
 
 [[ -z $INPUT_CONFIG ]] || arguments+=(--config "$INPUT_CONFIG")
 [[ -z $INPUT_SNAPSHOT ]] || arguments+=(--snapshot "$INPUT_SNAPSHOT")
 [[ -z $INPUT_FAIL_ON ]] || arguments+=(--fail-on "$INPUT_FAIL_ON")
 [[ $INPUT_ALLOW_INCOMPLETE != true ]] || arguments+=(--allow-incomplete)
-read -ra regions <<<"$INPUT_REGIONS"
+# Read to the end of the input, not of the line. "read" then reports that it met the end.
+read -rd '' -a regions <<<"$INPUT_REGIONS" || true
 for region in ${regions[@]+"${regions[@]}"}; do
   arguments+=(--region "$region")
 done
@@ -24,9 +40,6 @@ if [[ -n $INPUT_BASELINE ]]; then
   fi
 fi
 
-case $INPUT_OUTPUT_DIR in
-  "" | /* | *..*) echo "::error::output-dir must be a folder inside the workspace" && exit 2 ;;
-esac
 mkdir -p "$INPUT_OUTPUT_DIR"
 # A report left by an earlier step must not be taken for this run's result.
 rm -f "$INPUT_OUTPUT_DIR"/report.{json,md,html} "$INPUT_OUTPUT_DIR/snapshot.json"

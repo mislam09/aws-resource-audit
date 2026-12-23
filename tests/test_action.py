@@ -117,3 +117,38 @@ def test_a_change_made_during_an_incomplete_run_is_reported_by_the_next_one(runn
         (1, "threshold_reached", "true"),
     ]
     assert "Changed ingress" in (runner.workspace / "aws-audit" / "report.md").read_text()
+
+
+@pytest.mark.parametrize(
+    "regions", ["us-east-1 eu-west-1 ap-south-1", "us-east-1\neu-west-1\n  ap-south-1\n"]
+)
+def test_every_region_is_passed_on_however_they_are_separated(runner, regions):
+    run = runner.run(regions=regions)
+    named = [run.arguments[n + 1] for n, a in enumerate(run.arguments) if a == "--region"]
+    assert named == ["us-east-1", "eu-west-1", "ap-south-1"]
+
+
+@pytest.mark.parametrize("name", ["baseline", "snapshot"])
+@pytest.mark.parametrize("path", ["aws-audit/snapshot.json", "./aws-audit//snapshot.json"])
+def test_an_input_that_the_run_would_overwrite_is_refused_and_kept(runner, name, path):
+    kept = runner.workspace / "aws-audit" / "snapshot.json"
+    snapshots.write(three_days()[0], kept)
+    before = kept.read_text()
+    run = runner.run(**{"snapshot": "", name: path})
+    assert (run.code, run.arguments) == (2, [])
+    assert f"::error::{path} is where this run writes" in run.log
+    assert kept.read_text() == before
+
+
+def test_a_report_from_an_earlier_step_is_not_taken_for_this_run(runner):
+    old = runner.workspace / "aws-audit" / "report.json"
+    old.parent.mkdir(exist_ok=True)
+    old.write_text('{"outcome": "passed", "complete": true}')
+    run = runner.run(snapshot="not-there.json")
+    assert (run.code, run.outputs) == (2, {"outcome": "", "complete": "false", "exit-code": "2"})
+
+
+@pytest.mark.parametrize("folder", ["/srv/out", "../out", ""])
+def test_reports_stay_inside_the_workspace(runner, folder):
+    run = runner.run(output_dir=folder)
+    assert (run.code, run.arguments) == (2, [])

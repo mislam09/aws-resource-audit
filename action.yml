@@ -8,11 +8,13 @@ inputs:
   config:
     description: Path to the YAML configuration, relative to the workspace.
   regions:
-    description: Regions to read, separated by spaces, or "all". Overrides the configuration.
+    description: Regions to read, separated by spaces or lines, or "all". Overrides the configuration.
   snapshot:
     description: Audit this saved snapshot instead of AWS.
   baseline:
-    description: Earlier snapshot to compare with. Skipped, with a notice, if the file does not exist.
+    description: >-
+      Earlier snapshot to compare with. Skipped, with a notice, if the file does not exist. It must
+      not be the snapshot.json in output-dir, which this run replaces.
   terraform-state:
     description: State files to compare with, one per line.
   fail-on:
