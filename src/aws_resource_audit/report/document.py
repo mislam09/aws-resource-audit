@@ -39,7 +39,7 @@ def _plain(value: Any) -> Any:
 def _item(item: Item) -> dict[str, Any]:
     body = asdict(item)
     if isinstance(item, Finding) and item.monthly_cost is None:
-        del body["monthly_cost"]
+        del body["monthly_cost"], body["cost_is_maximum"]
     for detail in body.get("details", []):
         rating = detail.pop("rating")
         detail["severity"], detail["note"] = rating["severity"], rating["note"]

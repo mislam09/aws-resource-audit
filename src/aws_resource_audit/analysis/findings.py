@@ -57,6 +57,8 @@ class Finding:
     evidence: tuple[str, ...]
     next_step: str
     monthly_cost: Decimal | None = None
+    # AWS bills less than this if a snapshot holds less than its volume could.
+    cost_is_maximum: bool = False
 
 
 @dataclass(frozen=True)

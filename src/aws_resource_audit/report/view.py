@@ -121,6 +121,10 @@ def _difference(item: Difference, gained: str, lost: str, arrow: str) -> str:
 
 def _entry(item: Item, currency: str) -> Entry:
     if isinstance(item, Finding):
+        cost = ""
+        if item.monthly_cost is not None:
+            limit = "at most " if item.cost_is_maximum else ""
+            cost = f"{limit}{item.monthly_cost} {currency}/month"
         return Entry(
             severity=item.severity,
             rule=item.rule,
@@ -129,7 +133,7 @@ def _entry(item: Item, currency: str) -> Entry:
             points=item.evidence,
             next_step=item.next_step,
             confidence=item.confidence,
-            cost=f"{item.monthly_cost} {currency}/month" if item.monthly_cost is not None else "",
+            cost=cost,
         )
     if isinstance(item, Change):
         created = item.rule == "resource-added"
@@ -175,9 +179,20 @@ def _churn(item: Churn) -> str:
 def _cost_summary(findings: list[Finding], currency: str, priced: bool) -> tuple[str, ...]:
     if not priced or not findings:
         return ()
-    costs = [f.monthly_cost for f in findings if f.monthly_cost is not None]
-    text = f"At the configured prices: {sum(costs, Decimal(0))} {currency} a month"
-    missing = len(findings) - len(costs)
+    exact, limits = (
+        [f.monthly_cost for f in findings if f.monthly_cost and f.cost_is_maximum is limit]
+        for limit in (False, True)
+    )
+    parts = []
+    if exact or not limits:
+        parts.append(f"{sum(exact, Decimal(0))} {currency} a month")
+    if limits:
+        parts.append(
+            f"at most {sum(limits, Decimal(0))} {currency} a month for snapshots, which are "
+            "billed for the data they hold"
+        )
+    text = f"At the configured prices: {', plus '.join(parts)}"
+    missing = sum(1 for f in findings if f.monthly_cost is None)
     return (
         f"{text}, leaving out {_items(missing, 'finding')} with no price."
         if missing

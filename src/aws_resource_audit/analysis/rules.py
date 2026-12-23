@@ -21,7 +21,7 @@ from aws_resource_audit.analysis.findings import (
     NotEvaluated,
     Subject,
 )
-from aws_resource_audit.analysis.pricing import monthly_cost
+from aws_resource_audit.analysis.pricing import is_maximum, monthly_cost
 from aws_resource_audit.analysis.tagging import NOT_TAG_CHECKED, check_tags
 from aws_resource_audit.config import Config
 from aws_resource_audit.model import Resource, Severity, Snapshot, Status
@@ -91,6 +91,7 @@ class Region:
             next_step=next_step,
             # A sum over some of the resources would look like the whole cost.
             monthly_cost=sum(known[1:], known[0]) if known and len(known) == len(costs) else None,
+            cost_is_maximum=any(is_maximum(r) for r in cost_of or []),
         )
 
 

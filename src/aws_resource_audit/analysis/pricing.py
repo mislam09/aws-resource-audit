@@ -24,6 +24,11 @@ def _per_gib(price: Decimal | None, gib: Decimal | int | None) -> Decimal | None
     return None if price is None or gib is None else _round(price * gib)
 
 
+def is_maximum(resource: Resource) -> bool:
+    """A snapshot is billed for the blocks it stores, and AWS reports only its volume's size."""
+    return resource.type == "ec2/snapshot"
+
+
 def monthly_cost(resource: Resource, prices: Prices | None) -> Decimal | None:
     if prices is None:
         return None

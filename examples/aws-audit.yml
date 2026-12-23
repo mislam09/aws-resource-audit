@@ -30,7 +30,9 @@ suppressions:
     reason: Managed by hand until the migration
     expires: 2027-06-30
 
-# Costs appear only for prices given here. Look yours up; these numbers are placeholders.
+# Costs appear only for prices given here. Look yours up; these numbers are placeholders. They cover
+# storage and hours, not provisioned IOPS, throughput or traffic. A snapshot's cost is shown as "at
+# most", because AWS does not say how much data it holds.
 prices:
   currency: USD
   volume_gib_month: { gp3: 1.00, gp2: 1.00 }

@@ -4,6 +4,7 @@ import json
 import re
 from dataclasses import replace
 from datetime import date, timedelta
+from decimal import Decimal
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from builders import NOW, resource, security_group, snapshot, tcp
 
 from aws_resource_audit.audit import Outcome, Report, build_report
 from aws_resource_audit.cli import main
-from aws_resource_audit.config import Config, Suppression
+from aws_resource_audit.config import Config, Prices, Suppression
 from aws_resource_audit.model import Coverage, Gap, Severity, Status
 from aws_resource_audit.report.document import render_json
 from aws_resource_audit.report.html import render_html
@@ -121,6 +122,31 @@ def test_rules_and_sensitive_values_read_as_sentences():
     assert "ingress: only deployed: tcp 22 from 0.0.0.0/0" in text
     text = render_terminal(build_report(after, Config(), TODAY, before, [hidden]))
     assert "only deployed: (sensitive); only in Terraform: (sensitive)" in text
+
+
+def test_snapshot_cost_is_given_as_a_limit():
+    """AWS bills a snapshot for the blocks it stores and reports only the size of its volume."""
+    old = resource(
+        "ec2/snapshot",
+        "snap-1",
+        config={"volume_id": "vol-9", "volume_size_gib": 1000, "description": ""},
+        observed={"created_at": "2025-01-01T00:00:00Z"},
+        tags={"Owner": "a"},
+    )
+    prices = Prices(volume_gib_month={"gp3": Decimal("0.08")}, snapshot_gib_month=Decimal("0.05"))
+    result = report(old, volume(), config=Config(prices=prices))
+    text = " ".join(render_terminal(result).split())
+    assert "at most 50.00 USD/month" in text
+    assert "0.80 USD a month, plus at most 50.00 USD a month for snapshots" in text
+    costs = {
+        f["subject"]["id"]: (f["monthly_cost"], f["cost_is_maximum"])
+        for f in json.loads(render_json(result))["findings"]
+        if "monthly_cost" in f
+    }
+    assert costs == {"snap-1": ("50.00", True), "vol-1": ("0.80", False)}
+
+    only_snapshots = " ".join(render_terminal(report(old, config=Config(prices=prices))).split())
+    assert "At the configured prices: at most 50.00 USD a month for snapshots" in only_snapshots
 
 
 # --- Suppressions
