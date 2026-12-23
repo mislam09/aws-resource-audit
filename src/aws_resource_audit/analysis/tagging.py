@@ -11,13 +11,13 @@ from aws_resource_audit.normalise import user_tags
 
 # Interfaces mostly belong to something else that carries the tags. The launch template call
 # the audit makes does not return tags.
-_NOT_TAG_CHECKED = {"ec2/network-interface", "ec2/launch-template"}
+NOT_TAG_CHECKED = {"ec2/network-interface", "ec2/launch-template"}
 # These copy or create resources on someone's behalf; nobody types the tags.
 _EXEMPT_MANAGERS = {"aws-default", "aws-service", "aws-backup"}
 
 
 def _checked(resource: Resource, policy: TagPolicy) -> bool:
-    if resource.type in _NOT_TAG_CHECKED or policy.exempts(resource.id, resource.name):
+    if resource.type in NOT_TAG_CHECKED or policy.exempts(resource.id, resource.name):
         return False
     return resource.managed_by is None or resource.managed_by.kind not in _EXEMPT_MANAGERS
 

@@ -87,6 +87,18 @@ def test_volume_unattached_in_the_baseline_too_is_reported_with_high_confidence(
     assert any("2026-05-02" in e for e in finding.evidence)
 
 
+def test_a_baseline_from_the_same_day_adds_no_confidence():
+    baseline = snapshot(volume(), captured_at=NOW - timedelta(hours=2))
+    (finding,) = found(snapshot(volume()), "volume-unattached", baseline=baseline)
+    assert finding.confidence is Confidence.MEDIUM
+
+
+def test_a_weekly_job_that_starts_a_minute_early_still_counts_as_a_week():
+    baseline = snapshot(volume(), captured_at=NOW - timedelta(days=7, minutes=-1))
+    (finding,) = found(snapshot(volume()), "volume-unattached", baseline=baseline)
+    assert finding.confidence is Confidence.HIGH
+
+
 def test_volume_attached_in_the_baseline_gains_no_confidence():
     baseline = snapshot(volume(state="in-use"), captured_at=NOW - timedelta(days=30))
     (finding,) = found(snapshot(volume()), "volume-unattached", baseline=baseline)

@@ -22,7 +22,7 @@ from aws_resource_audit.analysis.findings import (
     Subject,
 )
 from aws_resource_audit.analysis.pricing import monthly_cost
-from aws_resource_audit.analysis.tagging import check_tags
+from aws_resource_audit.analysis.tagging import NOT_TAG_CHECKED, check_tags
 from aws_resource_audit.config import Config
 from aws_resource_audit.model import Resource, Severity, Snapshot, Status
 
@@ -50,14 +50,19 @@ class Region:
             return {}
         return {r.arn: r for r in self.baseline.resources if r.region == self.name}
 
-    def already(self, resource: Resource, idle: Callable[[Resource], bool]) -> str | None:
-        """The baseline's date, if the resource was in the same idle state back then."""
+    def idle_since(self, resource: Resource, idle: Callable[[Resource], bool]) -> datetime | None:
+        """When the baseline was taken, if it saw the resource in the same idle state."""
         earlier = self._earlier.get(resource.arn)
         if self.baseline is None or earlier is None or not idle(earlier):
             return None
-        if self.baseline.captured_at >= self.snapshot.captured_at:
-            return None
-        return f"{self.baseline.captured_at:%Y-%m-%d}"
+        return self.baseline.captured_at
+
+    def long_enough(self, since: datetime | None, days: int) -> bool:
+        """Whether two sightings are far enough apart to show that a state lasts."""
+        if since is None:
+            return False
+        # Rounded, because a weekly job never runs exactly seven days after the last one.
+        return round((self.snapshot.captured_at - since) / timedelta(days=1)) >= max(days, 1)
 
     def finding(
         self,
@@ -116,19 +121,19 @@ def stopped_instances(region: Region) -> Iterator[Finding]:
             continue
         stopped_at = _stopped_at(instance)
         age = region.age(stopped_at)
-        since = region.already(instance, stopped)
+        since = region.idle_since(instance, stopped)
         if age is not None and age.days < region.config.thresholds.stopped_instance_days:
             continue
         if stopped_at and age is not None:
             evidence = [f"Stopped for {_days(age)}, since {stopped_at[:10]}"]
         elif since:
-            evidence = [f"Stopped, and already stopped in the baseline of {since}"]
+            evidence = [f"Stopped, and already stopped in the baseline of {since:%Y-%m-%d}"]
         else:
             evidence = ["Stopped; AWS gives no stop time for it"]
         attached = [volumes[v] for v in instance.observed.get("volumes", []) if v in volumes]
         if attached:
             size = sum(v.config["size_gib"] for v in attached)
-            evidence.append(f"Its {len(attached)} attached volume(s), {size} GiB, are still billed")
+            evidence.append(f"Its attached storage, {size} GiB, is still billed")
         yield region.finding(
             "instance-stopped",
             "unused",
@@ -151,11 +156,12 @@ def unattached_volumes(region: Region) -> Iterator[Finding]:
     def unattached(resource: Resource) -> bool:
         return resource.observed.get("state") == "available"
 
+    limit = region.config.thresholds.unattached_volume_days
     for volume in region.all("ec2/volume"):
         if not unattached(volume):
             continue
         age = region.age(volume.observed.get("created_at"))
-        if age is not None and age.days < region.config.thresholds.unattached_volume_days:
+        if age is not None and age.days < limit:
             continue
         evidence = ["Attached to nothing"]
         if age is not None:
@@ -163,9 +169,10 @@ def unattached_volumes(region: Region) -> Iterator[Finding]:
                 f"Created {_days(age)} ago; AWS does not record when it was last attached"
             )
         confidence = Confidence.MEDIUM
-        since = region.already(volume, unattached)
+        since = region.idle_since(volume, unattached)
         if since:
-            evidence.append(f"It was already unattached in the baseline of {since}")
+            evidence.append(f"It was already unattached in the baseline of {since:%Y-%m-%d}")
+        if region.long_enough(since, limit):
             confidence = Confidence.HIGH
         claim = _kubernetes_claim(volume.tags)
         if claim:
@@ -187,6 +194,10 @@ def unattached_volumes(region: Region) -> Iterator[Finding]:
         )
 
 
+# An address can sit unassociated for the length of a deployment.
+_LASTING_DAYS = 1
+
+
 def unassociated_addresses(region: Region) -> Iterator[Finding]:
     def idle(resource: Resource) -> bool:
         return resource.observed.get("associated") is False
@@ -195,14 +206,14 @@ def unassociated_addresses(region: Region) -> Iterator[Finding]:
         if not idle(address):
             continue
         evidence = [f"{address.config['public_ip']} is associated with nothing"]
-        since = region.already(address, idle)
+        since = region.idle_since(address, idle)
         if since:
-            evidence.append(f"It was already unassociated in the baseline of {since}")
+            evidence.append(f"It was already unassociated in the baseline of {since:%Y-%m-%d}")
         yield region.finding(
             "elastic-ip-unassociated",
             "orphaned",
             Severity.MEDIUM,
-            Confidence.HIGH if since else Confidence.MEDIUM,
+            Confidence.HIGH if region.long_enough(since, _LASTING_DAYS) else Confidence.MEDIUM,
             address,
             "Elastic IP is not in use",
             evidence,
@@ -408,7 +419,7 @@ def idle_load_balancers(region: Region) -> Iterator[Finding | NotEvaluated]:
         ):
             continue
         else:
-            evidence = f"Its {len(groups)} target group(s) have no registered targets"
+            evidence = "No target is registered in any of its target groups"
         yield _idle_balancer(region, balancer, evidence)
 
     for balancer in region.all("elb/classic-load-balancer"):
@@ -566,7 +577,7 @@ def _blocker(rule: Rule, snapshot: Snapshot, region: str) -> str | None:
 
 def _tag_blockers(snapshot: Snapshot) -> Iterator[NotEvaluated]:
     for entry in snapshot.coverage:
-        if entry.status is not Status.COMPLETE:
+        if entry.status is not Status.COMPLETE and entry.type not in NOT_TAG_CHECKED:
             reason = _why_unreadable(snapshot, entry.type, entry.region)
             yield NotEvaluated("tag-policy", entry.region, reason)
 
