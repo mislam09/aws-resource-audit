@@ -1,25 +1,25 @@
 AWS Resource Audit  account 123456789012
-2026-12-23 19:37 UTC  54 resources in us-east-1, us-west-2
+2026-12-23 19:57 UTC  54 resources in us-east-1, us-west-2
 
 FAILED  4 items at or above high severity
 
-Changes since 2026-12-23 19:37 UTC  2 high, 2 medium, 3 low
+Changes since 2026-12-23 19:57 UTC  2 high, 2 medium, 3 low
   If nobody expected a change, look the resource up in CloudTrail to see who made it and when.
-  HIGH    app (sg-53ea927d5ac304cc9)  ec2/security-group  us-east-1
+  HIGH    app (sg-fd51457f741634c95)  ec2/security-group  us-east-1
           Changed ingress  [resource-changed]
           - ingress: added tcp 22 from 0.0.0.0/0 (open to the internet)
   HIGH    demo-example-exports  s3/bucket  us-east-1
           Changed public_access_block  [resource-changed]
           - public_access_block: removed block_public_acls, block_public_policy, ignore_public_acls,
             restrict_public_buckets (the bucket's own guards against public access are off)
-  MEDIUM  model-test (i-d3c8d9dc9b8ecfc8f)  ec2/instance  us-east-1
+  MEDIUM  model-test (i-2824d3462769a70d9)  ec2/instance  us-east-1
           Added  [resource-added]
           - imds_tokens: optional (metadata service v1 is allowed)
   MEDIUM  main  rds/db-instance  us-east-1
           Changed backup_retention_days, deletion_protection  [resource-changed]
           - backup_retention_days: 14 -> 1 (backups are kept for less time)
           - deletion_protection: true -> false (deletion protection is off)
-  LOW     api-1 (i-bbe999b448cc8d179)  ec2/instance  us-east-1
+  LOW     api-1 (i-a6c7c1ca44c1e93bf)  ec2/instance  us-east-1
           Changed instance_type  [resource-changed]
           - instance_type: t3.medium -> t3.xlarge
   LOW     resize  lambda/function  us-east-1
@@ -39,7 +39,7 @@ Drift from Terraform  2 high, 2 medium, 10 low
   11 of 17 supported resources match Terraform.
   HIGH    aws_security_group.app  ec2/security-group  us-east-1
           Differs from Terraform in ingress  [drift-changed]
-          app (sg-53ea927d5ac304cc9)
+          app (sg-fd51457f741634c95)
           - ingress: only deployed: tcp 22 from 0.0.0.0/0 (open to the internet)
   HIGH    aws_s3_bucket.data["exports"]  s3/bucket  us-east-1
           Differs from Terraform in public_access_block  [drift-changed]
@@ -61,7 +61,7 @@ Drift from Terraform  2 high, 2 medium, 10 low
                 rm' accepts the deletion.
   LOW     module.worker["api"].aws_instance.this[1]  ec2/instance  us-east-1
           Differs from Terraform in instance_type  [drift-changed]
-          api-1 (i-bbe999b448cc8d179)
+          api-1 (i-a6c7c1ca44c1e93bf)
           - instance_type: Terraform has t3.medium, deployed is t3.xlarge
   LOW     aws_lambda_function.resize  lambda/function  us-east-1
           Differs from Terraform in environment_names, memory_mib  [drift-changed]
@@ -70,17 +70,17 @@ Drift from Terraform  2 high, 2 medium, 10 low
           - memory_mib: Terraform has 512, deployed is 1024
           Next: Run 'terraform plan'. Apply it to restore the recorded settings, or change the
                 configuration to keep the deployed ones.
-  LOW     eipalloc-e3cb21ea4dc37aa3f  ec2/elastic-ip  us-east-1
+  LOW     eipalloc-0971ed4657e6035f5  ec2/elastic-ip  us-east-1
           Deployed but in none of the given Terraform states  [drift-unmanaged]
-  LOW     bastion-old (i-718a5d58e0621c22c)  ec2/instance  us-east-1
+  LOW     model-test (i-2824d3462769a70d9)  ec2/instance  us-east-1
           Deployed but in none of the given Terraform states  [drift-unmanaged]
-  LOW     model-test (i-d3c8d9dc9b8ecfc8f)  ec2/instance  us-east-1
+  LOW     bastion-old (i-de6f199c0ed1e40e9)  ec2/instance  us-east-1
           Deployed but in none of the given Terraform states  [drift-unmanaged]
-  LOW     launch-wizard-3 (sg-ebe5eec3e9b8668fd)  ec2/security-group  us-east-1
+  LOW     launch-wizard-3 (sg-283867d7fded81b2e)  ec2/security-group  us-east-1
           Deployed but in none of the given Terraform states  [drift-unmanaged]
-  LOW     vol-3d7c591ef4a4ccbfb  ec2/volume  us-east-1
+  LOW     vol-6a92ce90d040b2382  ec2/volume  us-east-1
           Deployed but in none of the given Terraform states  [drift-unmanaged]
-  LOW     vol-8c8e50f2e1a3d9a71  ec2/volume  us-west-2
+  LOW     vol-a451c99c5fe59de9b  ec2/volume  us-west-2
           Deployed but in none of the given Terraform states  [drift-unmanaged]
   LOW     staging  elb/load-balancer  us-east-1
           Deployed but in none of the given Terraform states  [drift-unmanaged]
@@ -93,9 +93,9 @@ Drift from Terraform  2 high, 2 medium, 10 low
   (1), aws_vpc (1).
 
 Unused and orphaned resources  5 medium, 3 low
-  MEDIUM  eipalloc-e3cb21ea4dc37aa3f  ec2/elastic-ip  us-east-1
+  MEDIUM  eipalloc-0971ed4657e6035f5  ec2/elastic-ip  us-east-1
           Elastic IP is not in use  [elastic-ip-unassociated, medium confidence]
-          - 127.193.85.144 is associated with nothing
+          - 127.95.171.221 is associated with nothing
           - It was already unassociated in the baseline of 2026-12-23
           Next: Check that no DNS record or partner allow-list names the address, then release it. A
                 released address cannot normally be recovered.
@@ -105,19 +105,19 @@ Unused and orphaned resources  5 medium, 3 low
           - Created 2026-09-19
           Next: Check that no service scaled to zero registers here, and that no DNS record points
                 to it, then delete it.
-  MEDIUM  snap-e6e55bd08c39150ac  ec2/snapshot  us-east-1
+  MEDIUM  snap-fc40caec1d5ff6926  ec2/snapshot  us-east-1
           Snapshot outlived its image  [snapshot-orphaned, medium confidence]
-          - It was made for ami-47e1e36a10f2fa950, which is in none of the audited regions
+          - It was made for ami-5a5e57065ab3cf801, which is in none of the audited regions
           - The source volume was 15 GiB, which is the most the snapshot can hold
           Next: Check that it is not a copy whose image is in a region this audit did not read, then
                 delete it.
-  MEDIUM  vol-3d7c591ef4a4ccbfb  ec2/volume  us-east-1
+  MEDIUM  vol-6a92ce90d040b2382  ec2/volume  us-east-1
           Volume is not attached to an instance  [volume-unattached, medium confidence]
           - Attached to nothing
           - Created 210 days ago; AWS does not record when it was last attached
           - It was already unattached in the baseline of 2026-12-23
           - 200 GiB gp3
-  MEDIUM  vol-8c8e50f2e1a3d9a71  ec2/volume  us-west-2
+  MEDIUM  vol-a451c99c5fe59de9b  ec2/volume  us-west-2
           Volume is not attached to an instance  [volume-unattached, medium confidence]
           - Attached to nothing
           - Created 210 days ago; AWS does not record when it was last attached
@@ -130,12 +130,12 @@ Unused and orphaned resources  5 medium, 3 low
           - No function in the region logs to it, and thumbnail-v1 does not exist
           - It stores 0.0 MiB and never expires them
           Next: Delete it, or set a retention period if the logs must be kept.
-  LOW     launch-wizard-3 (sg-ebe5eec3e9b8668fd)  ec2/security-group  us-east-1
+  LOW     launch-wizard-3 (sg-283867d7fded81b2e)  ec2/security-group  us-east-1
           Security group is not in use  [security-group-unused, medium confidence]
           - No network interface, launch template, load balancer, database or function uses it
           Next: Check for ECS services scaled to zero, older launch template versions, and rules in
                 peered VPCs, then delete it.
-  LOW     snap-663ef9072e581acc2  ec2/snapshot  us-east-1
+  LOW     snap-b1b72e76aff0e7adc  ec2/snapshot  us-east-1
           Snapshot is older than the retention limit  [snapshot-old, medium confidence]
           - Created 210 days ago; the limit is 180 days
           - No image or launch template uses it, and no backup policy manages it
@@ -143,27 +143,27 @@ Unused and orphaned resources  5 medium, 3 low
           Next: Delete it if newer snapshots of the volume cover the same need.
 
 Tags  16 low
-  bastion-old (i-718a5d58e0621c22c)  ec2/instance  us-east-1
+  model-test (i-2824d3462769a70d9)  ec2/instance  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
-  model-test (i-d3c8d9dc9b8ecfc8f)  ec2/instance  us-east-1
+  bastion-old (i-de6f199c0ed1e40e9)  ec2/instance  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
-  eipalloc-e3cb21ea4dc37aa3f  ec2/elastic-ip  us-east-1
+  eipalloc-0971ed4657e6035f5  ec2/elastic-ip  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
-  launch-wizard-3 (sg-ebe5eec3e9b8668fd)  ec2/security-group  us-east-1
+  launch-wizard-3 (sg-283867d7fded81b2e)  ec2/security-group  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
-  snap-663ef9072e581acc2  ec2/snapshot  us-east-1
+  snap-b1b72e76aff0e7adc  ec2/snapshot  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
-  snap-e6e55bd08c39150ac  ec2/snapshot  us-east-1
+  snap-fc40caec1d5ff6926  ec2/snapshot  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
-  vol-199dacd43f03d372c  ec2/volume  us-east-1
+  vol-24388fd5bf72d5ce7  ec2/volume  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
-  vol-1af8f035b754af24e  ec2/volume  us-east-1
+  vol-38a01af12ff5b331f  ec2/volume  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
-  vol-3d7c591ef4a4ccbfb  ec2/volume  us-east-1
+  vol-6a92ce90d040b2382  ec2/volume  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
-  vol-68479e5f7b5a3bdf2  ec2/volume  us-east-1
+  vol-a745b31666c790bfa  ec2/volume  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
-  vol-c0023dafb74e087d6  ec2/volume  us-east-1
+  vol-eb64a487c263ca836  ec2/volume  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
   staging  elb/load-balancer  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
@@ -173,9 +173,9 @@ Tags  16 low
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
   demo-example-exports  s3/bucket  us-east-1
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
-  vol-8c8e50f2e1a3d9a71  ec2/volume  us-west-2
+  vol-a451c99c5fe59de9b  ec2/volume  us-west-2
           Required tag 'Owner' is missing; Required tag 'Environment' is missing
 
 Suppressed
-  - instance-stopped on bastion-old (i-718a5d58e0621c22c): Started by hand when the VPN is down
+  - instance-stopped on bastion-old (i-de6f199c0ed1e40e9): Started by hand when the VPN is down
     (expires: never)

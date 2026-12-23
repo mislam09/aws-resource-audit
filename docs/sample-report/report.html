@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-StiK8tpaMigzKfrgPuw3BhRRZUTT4lKf3Vy2hYR6484='; base-uri 'none'; form-action 'none'">
-<title>AWS Resource Audit: 123456789012, 2026-12-23 19:37 UTC</title>
+<title>AWS Resource Audit: 123456789012, 2026-12-23 19:57 UTC</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -114,14 +114,14 @@ details[open] .severity::before { transform: rotate(45deg); }
 <header>
   <h1>AWS Resource Audit</h1>
   <p class="verdict"><span class="failed">Failed.</span> 4 items at or above high severity</p>
-  <p class="muted">Account 123456789012, read 2026-12-23 19:37 UTC. 54 resources in us-east-1, us-west-2.</p>
+  <p class="muted">Account 123456789012, read 2026-12-23 19:57 UTC. 54 resources in us-east-1, us-west-2.</p>
 </header>
 
 
 <table>
   <thead><tr><td></td><th scope="col">High</th><th scope="col">Medium</th><th scope="col">Low</th><th scope="col">Info</th></tr></thead>
   <tbody>
-    <tr><th scope="row"><a href="#changes">Changes since 2026-12-23 19:37 UTC</a></th><td>2</td><td>2</td><td>3</td><td class="zero">0</td></tr>
+    <tr><th scope="row"><a href="#changes">Changes since 2026-12-23 19:57 UTC</a></th><td>2</td><td>2</td><td>3</td><td class="zero">0</td></tr>
     <tr><th scope="row"><a href="#drift">Drift from Terraform</a></th><td>2</td><td>2</td><td>10</td><td class="zero">0</td></tr>
     <tr><th scope="row"><a href="#unused">Unused and orphaned resources</a></th><td class="zero">0</td><td>5</td><td>3</td><td class="zero">0</td></tr>
     <tr><th scope="row"><a href="#tags">Tags</a></th><td class="zero">0</td><td class="zero">0</td><td>16</td><td class="zero">0</td></tr>
@@ -143,20 +143,20 @@ details[open] .severity::before { transform: rotate(45deg); }
 
 
 <section data-section aria-labelledby="changes">
-  <h2 id="changes">Changes since 2026-12-23 19:37 UTC</h2>
+  <h2 id="changes">Changes since 2026-12-23 19:57 UTC</h2>
   <p class="muted">If nobody expected a change, look the resource up in CloudTrail to see who made it and when.</p>
   <div class="entries">
   <details data-severity="3" open>
   <summary>
     <span class="severity severity-3">High</span>
-    <span class="name">app (sg-53ea927d5ac304cc9)</span>
+    <span class="name">app (sg-fd51457f741634c95)</span>
     <span class="where">ec2/security-group, us-east-1</span>
     <span class="title">Changed ingress</span>
   </summary>
   <div class="body">
     <ul><li>ingress: added tcp 22 from 0.0.0.0/0 (open to the internet)</li></ul>
     <p class="muted">Rule <code>resource-changed</code>.
-<br><code>arn:aws:ec2:us-east-1:123456789012:security-group/sg-53ea927d5ac304cc9</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:security-group/sg-fd51457f741634c95</code></p>
   </div>
 </details>
 
@@ -177,14 +177,14 @@ details[open] .severity::before { transform: rotate(45deg); }
   <details data-severity="2">
   <summary>
     <span class="severity severity-2">Medium</span>
-    <span class="name">model-test (i-d3c8d9dc9b8ecfc8f)</span>
+    <span class="name">model-test (i-2824d3462769a70d9)</span>
     <span class="where">ec2/instance, us-east-1</span>
     <span class="title">Added</span>
   </summary>
   <div class="body">
     <ul><li>imds_tokens: optional (metadata service v1 is allowed)</li></ul>
     <p class="muted">Rule <code>resource-added</code>.
-<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-d3c8d9dc9b8ecfc8f</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-2824d3462769a70d9</code></p>
   </div>
 </details>
 
@@ -205,14 +205,14 @@ details[open] .severity::before { transform: rotate(45deg); }
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">api-1 (i-bbe999b448cc8d179)</span>
+    <span class="name">api-1 (i-a6c7c1ca44c1e93bf)</span>
     <span class="where">ec2/instance, us-east-1</span>
     <span class="title">Changed instance_type</span>
   </summary>
   <div class="body">
     <ul><li>instance_type: t3.medium -&gt; t3.xlarge</li></ul>
     <p class="muted">Rule <code>resource-changed</code>.
-<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-bbe999b448cc8d179</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-a6c7c1ca44c1e93bf</code></p>
   </div>
 </details>
 
@@ -264,7 +264,7 @@ details[open] .severity::before { transform: rotate(45deg); }
     <ul><li>ingress: only deployed: tcp 22 from 0.0.0.0/0 (open to the internet)</li></ul>
     <p><strong>Next step.</strong> Run &#39;terraform plan&#39;. Apply it to restore the recorded settings, or change the configuration to keep the deployed ones.</p>
     <p class="muted">Rule <code>drift-changed</code>.
-Deployed as app (sg-53ea927d5ac304cc9).<br><code>arn:aws:ec2:us-east-1:123456789012:security-group/sg-53ea927d5ac304cc9</code></p>
+Deployed as app (sg-fd51457f741634c95).<br><code>arn:aws:ec2:us-east-1:123456789012:security-group/sg-fd51457f741634c95</code></p>
   </div>
 </details>
 
@@ -323,7 +323,7 @@ Deployed as app/requests.</p>
     <ul><li>instance_type: Terraform has t3.medium, deployed is t3.xlarge</li></ul>
     <p><strong>Next step.</strong> Run &#39;terraform plan&#39;. Apply it to restore the recorded settings, or change the configuration to keep the deployed ones.</p>
     <p class="muted">Rule <code>drift-changed</code>.
-Deployed as api-1 (i-bbe999b448cc8d179).<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-bbe999b448cc8d179</code></p>
+Deployed as api-1 (i-a6c7c1ca44c1e93bf).<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-a6c7c1ca44c1e93bf</code></p>
   </div>
 </details>
 
@@ -345,84 +345,84 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">eipalloc-e3cb21ea4dc37aa3f</span>
+    <span class="name">eipalloc-0971ed4657e6035f5</span>
     <span class="where">ec2/elastic-ip, us-east-1</span>
     <span class="title">Deployed but in none of the given Terraform states</span>
   </summary>
   <div class="body">
     <p><strong>Next step.</strong> Import it, delete it, or pass the state file of the stack that owns it.</p>
     <p class="muted">Rule <code>drift-unmanaged</code>.
-<br><code>arn:aws:ec2:us-east-1:123456789012:elastic-ip/eipalloc-e3cb21ea4dc37aa3f</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:elastic-ip/eipalloc-0971ed4657e6035f5</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">bastion-old (i-718a5d58e0621c22c)</span>
+    <span class="name">model-test (i-2824d3462769a70d9)</span>
     <span class="where">ec2/instance, us-east-1</span>
     <span class="title">Deployed but in none of the given Terraform states</span>
   </summary>
   <div class="body">
     <p><strong>Next step.</strong> Import it, delete it, or pass the state file of the stack that owns it.</p>
     <p class="muted">Rule <code>drift-unmanaged</code>.
-<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-718a5d58e0621c22c</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-2824d3462769a70d9</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">model-test (i-d3c8d9dc9b8ecfc8f)</span>
+    <span class="name">bastion-old (i-de6f199c0ed1e40e9)</span>
     <span class="where">ec2/instance, us-east-1</span>
     <span class="title">Deployed but in none of the given Terraform states</span>
   </summary>
   <div class="body">
     <p><strong>Next step.</strong> Import it, delete it, or pass the state file of the stack that owns it.</p>
     <p class="muted">Rule <code>drift-unmanaged</code>.
-<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-d3c8d9dc9b8ecfc8f</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-de6f199c0ed1e40e9</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">launch-wizard-3 (sg-ebe5eec3e9b8668fd)</span>
+    <span class="name">launch-wizard-3 (sg-283867d7fded81b2e)</span>
     <span class="where">ec2/security-group, us-east-1</span>
     <span class="title">Deployed but in none of the given Terraform states</span>
   </summary>
   <div class="body">
     <p><strong>Next step.</strong> Import it, delete it, or pass the state file of the stack that owns it.</p>
     <p class="muted">Rule <code>drift-unmanaged</code>.
-<br><code>arn:aws:ec2:us-east-1:123456789012:security-group/sg-ebe5eec3e9b8668fd</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:security-group/sg-283867d7fded81b2e</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">vol-3d7c591ef4a4ccbfb</span>
+    <span class="name">vol-6a92ce90d040b2382</span>
     <span class="where">ec2/volume, us-east-1</span>
     <span class="title">Deployed but in none of the given Terraform states</span>
   </summary>
   <div class="body">
     <p><strong>Next step.</strong> Import it, delete it, or pass the state file of the stack that owns it.</p>
     <p class="muted">Rule <code>drift-unmanaged</code>.
-<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-3d7c591ef4a4ccbfb</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-6a92ce90d040b2382</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">vol-8c8e50f2e1a3d9a71</span>
+    <span class="name">vol-a451c99c5fe59de9b</span>
     <span class="where">ec2/volume, us-west-2</span>
     <span class="title">Deployed but in none of the given Terraform states</span>
   </summary>
   <div class="body">
     <p><strong>Next step.</strong> Import it, delete it, or pass the state file of the stack that owns it.</p>
     <p class="muted">Rule <code>drift-unmanaged</code>.
-<br><code>arn:aws:ec2:us-west-2:123456789012:volume/vol-8c8e50f2e1a3d9a71</code></p>
+<br><code>arn:aws:ec2:us-west-2:123456789012:volume/vol-a451c99c5fe59de9b</code></p>
   </div>
 </details>
 
@@ -436,7 +436,7 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
   <div class="body">
     <p><strong>Next step.</strong> Import it, delete it, or pass the state file of the stack that owns it.</p>
     <p class="muted">Rule <code>drift-unmanaged</code>.
-<br><code>arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/staging/e94b92c5bedefa36</code></p>
+<br><code>arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/staging/e98e8a395aed30a3</code></p>
   </div>
 </details>
 
@@ -450,7 +450,7 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
   <div class="body">
     <p><strong>Next step.</strong> Import it, delete it, or pass the state file of the stack that owns it.</p>
     <p class="muted">Rule <code>drift-unmanaged</code>.
-<br><code>arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/staging/5e017438ddb51847</code></p>
+<br><code>arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/staging/9f74e31f41e5755d</code></p>
   </div>
 </details>
 
@@ -464,15 +464,15 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
   <details data-severity="2">
   <summary>
     <span class="severity severity-2">Medium</span>
-    <span class="name">eipalloc-e3cb21ea4dc37aa3f</span>
+    <span class="name">eipalloc-0971ed4657e6035f5</span>
     <span class="where">ec2/elastic-ip, us-east-1</span>
     <span class="title">Elastic IP is not in use</span>
   </summary>
   <div class="body">
-    <ul><li>127.193.85.144 is associated with nothing</li><li>It was already unassociated in the baseline of 2026-12-23</li></ul>
+    <ul><li>127.95.171.221 is associated with nothing</li><li>It was already unassociated in the baseline of 2026-12-23</li></ul>
     <p><strong>Next step.</strong> Check that no DNS record or partner allow-list names the address, then release it. A released address cannot normally be recovered.</p>
     <p class="muted">Rule <code>elastic-ip-unassociated</code>, medium confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:elastic-ip/eipalloc-e3cb21ea4dc37aa3f</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:elastic-ip/eipalloc-0971ed4657e6035f5</code></p>
   </div>
 </details>
 
@@ -487,29 +487,29 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>No target is registered in any of its target groups</li><li>Created 2026-09-19</li></ul>
     <p><strong>Next step.</strong> Check that no service scaled to zero registers here, and that no DNS record points to it, then delete it.</p>
     <p class="muted">Rule <code>load-balancer-idle</code>, medium confidence.
-<br><code>arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/staging/e94b92c5bedefa36</code></p>
+<br><code>arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/staging/e98e8a395aed30a3</code></p>
   </div>
 </details>
 
   <details data-severity="2">
   <summary>
     <span class="severity severity-2">Medium</span>
-    <span class="name">snap-e6e55bd08c39150ac</span>
+    <span class="name">snap-fc40caec1d5ff6926</span>
     <span class="where">ec2/snapshot, us-east-1</span>
     <span class="title">Snapshot outlived its image</span>
   </summary>
   <div class="body">
-    <ul><li>It was made for ami-47e1e36a10f2fa950, which is in none of the audited regions</li><li>The source volume was 15 GiB, which is the most the snapshot can hold</li></ul>
+    <ul><li>It was made for ami-5a5e57065ab3cf801, which is in none of the audited regions</li><li>The source volume was 15 GiB, which is the most the snapshot can hold</li></ul>
     <p><strong>Next step.</strong> Check that it is not a copy whose image is in a region this audit did not read, then delete it.</p>
     <p class="muted">Rule <code>snapshot-orphaned</code>, medium confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:snapshot/snap-e6e55bd08c39150ac</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:snapshot/snap-fc40caec1d5ff6926</code></p>
   </div>
 </details>
 
   <details data-severity="2">
   <summary>
     <span class="severity severity-2">Medium</span>
-    <span class="name">vol-3d7c591ef4a4ccbfb</span>
+    <span class="name">vol-6a92ce90d040b2382</span>
     <span class="where">ec2/volume, us-east-1</span>
     <span class="title">Volume is not attached to an instance</span>
   </summary>
@@ -517,14 +517,14 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Attached to nothing</li><li>Created 210 days ago; AWS does not record when it was last attached</li><li>It was already unattached in the baseline of 2026-12-23</li><li>200 GiB gp3</li></ul>
     <p><strong>Next step.</strong> Check its tags and source snapshot for an owner. Take a final snapshot, then delete the volume.</p>
     <p class="muted">Rule <code>volume-unattached</code>, medium confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-3d7c591ef4a4ccbfb</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-6a92ce90d040b2382</code></p>
   </div>
 </details>
 
   <details data-severity="2">
   <summary>
     <span class="severity severity-2">Medium</span>
-    <span class="name">vol-8c8e50f2e1a3d9a71</span>
+    <span class="name">vol-a451c99c5fe59de9b</span>
     <span class="where">ec2/volume, us-west-2</span>
     <span class="title">Volume is not attached to an instance</span>
   </summary>
@@ -532,7 +532,7 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Attached to nothing</li><li>Created 210 days ago; AWS does not record when it was last attached</li><li>It was already unattached in the baseline of 2026-12-23</li><li>40 GiB gp2</li></ul>
     <p><strong>Next step.</strong> Check its tags and source snapshot for an owner. Take a final snapshot, then delete the volume.</p>
     <p class="muted">Rule <code>volume-unattached</code>, medium confidence.
-<br><code>arn:aws:ec2:us-west-2:123456789012:volume/vol-8c8e50f2e1a3d9a71</code></p>
+<br><code>arn:aws:ec2:us-west-2:123456789012:volume/vol-a451c99c5fe59de9b</code></p>
   </div>
 </details>
 
@@ -554,7 +554,7 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">launch-wizard-3 (sg-ebe5eec3e9b8668fd)</span>
+    <span class="name">launch-wizard-3 (sg-283867d7fded81b2e)</span>
     <span class="where">ec2/security-group, us-east-1</span>
     <span class="title">Security group is not in use</span>
   </summary>
@@ -562,14 +562,14 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>No network interface, launch template, load balancer, database or function uses it</li></ul>
     <p><strong>Next step.</strong> Check for ECS services scaled to zero, older launch template versions, and rules in peered VPCs, then delete it.</p>
     <p class="muted">Rule <code>security-group-unused</code>, medium confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:security-group/sg-ebe5eec3e9b8668fd</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:security-group/sg-283867d7fded81b2e</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">snap-663ef9072e581acc2</span>
+    <span class="name">snap-b1b72e76aff0e7adc</span>
     <span class="where">ec2/snapshot, us-east-1</span>
     <span class="title">Snapshot is older than the retention limit</span>
   </summary>
@@ -577,7 +577,7 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Created 210 days ago; the limit is 180 days</li><li>No image or launch template uses it, and no backup policy manages it</li><li>The source volume was 200 GiB, which is the most the snapshot can hold</li></ul>
     <p><strong>Next step.</strong> Delete it if newer snapshots of the volume cover the same need.</p>
     <p class="muted">Rule <code>snapshot-old</code>, medium confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:snapshot/snap-663ef9072e581acc2</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:snapshot/snap-b1b72e76aff0e7adc</code></p>
   </div>
 </details>
 
@@ -590,7 +590,7 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">bastion-old (i-718a5d58e0621c22c)</span>
+    <span class="name">model-test (i-2824d3462769a70d9)</span>
     <span class="where">ec2/instance, us-east-1</span>
     <span class="title">Breaks the tag policy</span>
   </summary>
@@ -598,14 +598,14 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
     <p><strong>Next step.</strong> Add the tags where the resource is defined. If nobody claims it, treat it as unused.</p>
     <p class="muted">Rule <code>tag-policy</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-718a5d58e0621c22c</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-2824d3462769a70d9</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">model-test (i-d3c8d9dc9b8ecfc8f)</span>
+    <span class="name">bastion-old (i-de6f199c0ed1e40e9)</span>
     <span class="where">ec2/instance, us-east-1</span>
     <span class="title">Breaks the tag policy</span>
   </summary>
@@ -613,14 +613,14 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
     <p><strong>Next step.</strong> Add the tags where the resource is defined. If nobody claims it, treat it as unused.</p>
     <p class="muted">Rule <code>tag-policy</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-d3c8d9dc9b8ecfc8f</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-de6f199c0ed1e40e9</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">eipalloc-e3cb21ea4dc37aa3f</span>
+    <span class="name">eipalloc-0971ed4657e6035f5</span>
     <span class="where">ec2/elastic-ip, us-east-1</span>
     <span class="title">Has no tags</span>
   </summary>
@@ -628,14 +628,14 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
     <p><strong>Next step.</strong> Add the tags where the resource is defined. If nobody claims it, treat it as unused.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:elastic-ip/eipalloc-e3cb21ea4dc37aa3f</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:elastic-ip/eipalloc-0971ed4657e6035f5</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">launch-wizard-3 (sg-ebe5eec3e9b8668fd)</span>
+    <span class="name">launch-wizard-3 (sg-283867d7fded81b2e)</span>
     <span class="where">ec2/security-group, us-east-1</span>
     <span class="title">Has no tags</span>
   </summary>
@@ -643,14 +643,14 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
     <p><strong>Next step.</strong> Add the tags where the resource is defined. If nobody claims it, treat it as unused.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:security-group/sg-ebe5eec3e9b8668fd</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:security-group/sg-283867d7fded81b2e</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">snap-663ef9072e581acc2</span>
+    <span class="name">snap-b1b72e76aff0e7adc</span>
     <span class="where">ec2/snapshot, us-east-1</span>
     <span class="title">Has no tags</span>
   </summary>
@@ -658,14 +658,14 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
     <p><strong>Next step.</strong> Add the tags where the resource is defined. If nobody claims it, treat it as unused.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:snapshot/snap-663ef9072e581acc2</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:snapshot/snap-b1b72e76aff0e7adc</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">snap-e6e55bd08c39150ac</span>
+    <span class="name">snap-fc40caec1d5ff6926</span>
     <span class="where">ec2/snapshot, us-east-1</span>
     <span class="title">Has no tags</span>
   </summary>
@@ -673,44 +673,44 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
     <p><strong>Next step.</strong> Add the tags where the resource is defined. If nobody claims it, treat it as unused.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:snapshot/snap-e6e55bd08c39150ac</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:snapshot/snap-fc40caec1d5ff6926</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">vol-199dacd43f03d372c</span>
+    <span class="name">vol-24388fd5bf72d5ce7</span>
     <span class="where">ec2/volume, us-east-1</span>
     <span class="title">Has no tags</span>
   </summary>
   <div class="body">
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
-    <p><strong>Next step.</strong> Copy the tags from instance i-c3cfbe68523d7ce0f, and set volume tags where it is defined.</p>
+    <p><strong>Next step.</strong> Copy the tags from instance i-de6f199c0ed1e40e9, and set volume tags where it is defined.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-199dacd43f03d372c</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-24388fd5bf72d5ce7</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">vol-1af8f035b754af24e</span>
+    <span class="name">vol-38a01af12ff5b331f</span>
     <span class="where">ec2/volume, us-east-1</span>
     <span class="title">Has no tags</span>
   </summary>
   <div class="body">
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
-    <p><strong>Next step.</strong> Copy the tags from instance i-c155dcc520a1fd76b, and set volume tags where it is defined.</p>
+    <p><strong>Next step.</strong> Copy the tags from instance i-8005a64977b6eedcb, and set volume tags where it is defined.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-1af8f035b754af24e</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-38a01af12ff5b331f</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">vol-3d7c591ef4a4ccbfb</span>
+    <span class="name">vol-6a92ce90d040b2382</span>
     <span class="where">ec2/volume, us-east-1</span>
     <span class="title">Has no tags</span>
   </summary>
@@ -718,37 +718,37 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
     <p><strong>Next step.</strong> Add the tags where the resource is defined. If nobody claims it, treat it as unused.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-3d7c591ef4a4ccbfb</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-6a92ce90d040b2382</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">vol-68479e5f7b5a3bdf2</span>
+    <span class="name">vol-a745b31666c790bfa</span>
     <span class="where">ec2/volume, us-east-1</span>
     <span class="title">Has no tags</span>
   </summary>
   <div class="body">
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
-    <p><strong>Next step.</strong> Copy the tags from instance i-718a5d58e0621c22c, and set volume tags where it is defined.</p>
+    <p><strong>Next step.</strong> Copy the tags from instance i-7c8eb58d3893f1e56, and set volume tags where it is defined.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-68479e5f7b5a3bdf2</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-a745b31666c790bfa</code></p>
   </div>
 </details>
 
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">vol-c0023dafb74e087d6</span>
+    <span class="name">vol-eb64a487c263ca836</span>
     <span class="where">ec2/volume, us-east-1</span>
     <span class="title">Has no tags</span>
   </summary>
   <div class="body">
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
-    <p><strong>Next step.</strong> Copy the tags from instance i-d3c8d9dc9b8ecfc8f, and set volume tags where it is defined.</p>
+    <p><strong>Next step.</strong> Copy the tags from instance i-2824d3462769a70d9, and set volume tags where it is defined.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-c0023dafb74e087d6</code></p>
+<br><code>arn:aws:ec2:us-east-1:123456789012:volume/vol-eb64a487c263ca836</code></p>
   </div>
 </details>
 
@@ -763,7 +763,7 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
     <p><strong>Next step.</strong> Add the tags where the resource is defined. If nobody claims it, treat it as unused.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/staging/e94b92c5bedefa36</code></p>
+<br><code>arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/staging/e98e8a395aed30a3</code></p>
   </div>
 </details>
 
@@ -778,7 +778,7 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
     <p><strong>Next step.</strong> Add the tags where the resource is defined. If nobody claims it, treat it as unused.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/staging/5e017438ddb51847</code></p>
+<br><code>arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/staging/9f74e31f41e5755d</code></p>
   </div>
 </details>
 
@@ -815,7 +815,7 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
   <details data-severity="1">
   <summary>
     <span class="severity severity-1">Low</span>
-    <span class="name">vol-8c8e50f2e1a3d9a71</span>
+    <span class="name">vol-a451c99c5fe59de9b</span>
     <span class="where">ec2/volume, us-west-2</span>
     <span class="title">Has no tags</span>
   </summary>
@@ -823,7 +823,7 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
     <ul><li>Required tag &#39;Owner&#39; is missing</li><li>Required tag &#39;Environment&#39; is missing</li></ul>
     <p><strong>Next step.</strong> Add the tags where the resource is defined. If nobody claims it, treat it as unused.</p>
     <p class="muted">Rule <code>untagged</code>, high confidence.
-<br><code>arn:aws:ec2:us-west-2:123456789012:volume/vol-8c8e50f2e1a3d9a71</code></p>
+<br><code>arn:aws:ec2:us-west-2:123456789012:volume/vol-a451c99c5fe59de9b</code></p>
   </div>
 </details>
 
@@ -835,7 +835,7 @@ Deployed as resize.<br><code>arn:aws:lambda:us-east-1:123456789012:function:resi
 <section aria-labelledby="suppressed">
   <h2 id="suppressed">Suppressed</h2>
   <ul class="plain">
-    <li><code>instance-stopped</code> on bastion-old (i-718a5d58e0621c22c): Started by hand when the VPN is down (expires: never)</li>
+    <li><code>instance-stopped</code> on bastion-old (i-de6f199c0ed1e40e9): Started by hand when the VPN is down (expires: never)</li>
   </ul>
 </section>
 
