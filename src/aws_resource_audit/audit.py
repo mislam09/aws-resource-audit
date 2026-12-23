@@ -59,14 +59,19 @@ class Report:
 
     @property
     def complete(self) -> bool:
-        """Whether everything the audit set out to read was read."""
+        """Whether this snapshot holds everything the audit set out to read."""
         return not self.snapshot.gaps
+
+    @property
+    def baseline_complete(self) -> bool:
+        return self.comparison is None or not self.comparison.baseline_gaps
 
     @property
     def outcome(self) -> Outcome:
         if self.over_threshold:
             return Outcome.THRESHOLD_REACHED
-        return Outcome.PASSED if self.complete else Outcome.INCOMPLETE
+        answered = self.complete and self.baseline_complete
+        return Outcome.PASSED if answered else Outcome.INCOMPLETE
 
     def count(self, severity: Severity) -> int:
         return sum(1 for i in self.items if i.severity is severity)
@@ -117,7 +122,7 @@ def _suppression_notes(report: Report, today: date, used: set[int]) -> list[str]
 
 def _could_have_matched(report: Report, rule: str) -> bool:
     """False when the analysis was not run, or when what the rule covers may be unread."""
-    if not report.complete:
+    if not report.complete or not report.baseline_complete:
         return False
     if rule.startswith("resource-"):
         return report.comparison is not None

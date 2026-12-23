@@ -43,12 +43,15 @@ docker run --rm \
   aws-resource-audit:action "${arguments[@]}" || code=$?
 
 outcome=
+complete=false
 if [[ -f $INPUT_OUTPUT_DIR/report.json ]]; then
   outcome=$(jq -r .outcome "$INPUT_OUTPUT_DIR/report.json")
+  complete=$(jq -r .complete "$INPUT_OUTPUT_DIR/report.json")
   cat "$INPUT_OUTPUT_DIR/report.md" >>"$GITHUB_STEP_SUMMARY"
 fi
 {
   echo "outcome=$outcome"
+  echo "complete=$complete"
   echo "exit-code=$code"
 } >>"$GITHUB_OUTPUT"
 exit "$code"

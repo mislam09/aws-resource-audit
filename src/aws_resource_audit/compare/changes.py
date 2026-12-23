@@ -16,7 +16,7 @@ from typing import Any
 from aws_resource_audit.analysis.findings import NotEvaluated, Subject
 from aws_resource_audit.compare.difference import Difference, differences, risks
 from aws_resource_audit.errors import AuditError
-from aws_resource_audit.model import GLOBAL, Resource, Severity, Snapshot, Status
+from aws_resource_audit.model import GLOBAL, Coverage, Resource, Severity, Snapshot, Status
 from aws_resource_audit.normalise import user_tags
 
 # Losing one of these loses data or takes something down.
@@ -68,6 +68,8 @@ class Comparison:
     changes: list[Change] = field(default_factory=list)
     churn: list[Churn] = field(default_factory=list)
     not_compared: list[NotEvaluated] = field(default_factory=list)
+    # What this comparison covers and the baseline failed to read. A change there is invisible.
+    baseline_gaps: list[Coverage] = field(default_factory=list)
 
 
 def removal_severity(type_: str) -> Severity:
@@ -143,6 +145,9 @@ def compare(before: Snapshot, after: Snapshot) -> Comparison:
             f"compared with ({after.captured_at:%Y-%m-%d %H:%M})"
         )
     result = Comparison(before.captured_at, after.captured_at)
+    result.baseline_gaps = [
+        c for c in before.gaps if c.type in after.types and c.region in (GLOBAL, *after.regions)
+    ]
     old = {r.arn: r for r in before.resources}
     new = {r.arn: r for r in after.resources}
 

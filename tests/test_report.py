@@ -74,6 +74,24 @@ def test_reaching_the_threshold_outranks_being_incomplete():
     assert "could not be read" in render_terminal(result)
 
 
+def test_a_gap_in_the_baseline_is_not_a_pass():
+    """A change to what the baseline lacks cannot be seen, so "no changes" is not an answer."""
+    before = snapshot(broken=BROKEN, captured_at=NOW - timedelta(days=1))
+    result = build_report(snapshot(), Config(), TODAY, before)
+    assert result.outcome is Outcome.INCOMPLETE
+    for render in (render_terminal, render_markdown, render_html):
+        assert "art of the baseline could not be read" in render(result)
+    body = json.loads(render_json(result))
+    # This run read everything, so its snapshot is a good baseline for the next one.
+    assert (body["complete"], body["changes"]["baseline_complete"]) == (True, False)
+
+
+def test_a_gap_in_the_baseline_outside_this_audit_does_not_matter():
+    before = snapshot(broken=BROKEN, captured_at=NOW - timedelta(days=1))
+    after = snapshot(types=("ec2/instance",))
+    assert build_report(after, Config(), TODAY, before).outcome is Outcome.PASSED
+
+
 def test_an_analysis_that_was_not_run_is_absent_rather_than_empty():
     body = json.loads(render_json(report()))
     assert body["findings"] == []
@@ -132,6 +150,10 @@ def test_suppression_for_an_analysis_that_did_not_run_is_not_called_unused():
 def test_suppression_is_not_called_unused_when_its_resource_may_be_unread():
     entry = Suppression("volume-unattached", "vol-1", "x", None)
     assert report(config=Config(suppressions=(entry,)), broken=BROKEN).notes == []
+    change = Suppression("resource-removed", "vol-1", "x", None)
+    before = snapshot(broken=BROKEN, captured_at=NOW - timedelta(days=1))
+    result = build_report(snapshot(), Config(suppressions=(change,)), TODAY, before)
+    assert result.notes == []
 
 
 # --- Hostile names. Anyone who can tag a resource controls this text.

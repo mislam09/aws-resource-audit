@@ -256,13 +256,20 @@ def _headline(report: Report) -> str:
     over = len(report.over_threshold)
     limit = report.config.fail_on
     text = f"{_items(over)} at or above {limit.label} severity" if over and limit else ""
-    if report.complete:
-        if text:
-            return text
-        return (
-            f"Nothing at or above {limit.label} severity" if limit else "No failure threshold set"
+    unread = [
+        name
+        for name, complete in (
+            ("the account", report.complete),
+            ("the baseline", report.baseline_complete),
         )
-    return (f"{text}, and " if text else "") + "part of the account could not be read"
+        if not complete
+    ]
+    if unread:
+        missing = f"part of {' and of '.join(unread)} could not be read"
+        return f"{text}, and {missing}" if text else missing.capitalize()
+    if text:
+        return text
+    return f"Nothing at or above {limit.label} severity" if limit else "No failure threshold set"
 
 
 def build_view(report: Report) -> View:

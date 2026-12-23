@@ -68,6 +68,7 @@ def render_json(report: Report) -> str:
         if comparison is None
         else {
             "baseline_captured_at": comparison.before,
+            "baseline_complete": report.baseline_complete,
             "items": [_item(c) for c in comparison.changes],
             "churn": [asdict(c) for c in comparison.churn],
         },

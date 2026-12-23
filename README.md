@@ -39,7 +39,8 @@ uv run aws-resource-audit audit --profile audit --region us-east-1 --region eu-w
 ```
 
 `-o` writes `report.html`, `report.md`, `report.json` and `snapshot.json`. Keep the snapshot and pass
-it as `--baseline` next time to see what changed. Snapshots list your infrastructure, so store them
+it as `--baseline` next time to see what changed. If the run was incomplete, keep the older baseline
+instead: a change to something the baseline lacks cannot be seen. Snapshots list your infrastructure, so store them
 as carefully as you would any internal document.
 
 To install the command, run `uv tool install .` in the clone. To use a container instead:
@@ -61,10 +62,10 @@ docker run --rm -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOK
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | Everything was read, and nothing reached the `--fail-on` severity (default: high) |
+| 0 | Everything was read, the baseline is complete, and nothing reached the `--fail-on` severity (default: high) |
 | 1 | At least one item reached it |
 | 2 | Bad arguments, configuration or input file, or the output cannot be written |
-| 3 | Part of the account could not be read; `--allow-incomplete` turns this into 0 |
+| 3 | Part of the account could not be read, or the baseline has such a gap; `--allow-incomplete` turns this into 0 |
 | 4 | AWS could not be used at all, for example because the credentials are invalid |
 | 5 | The program itself failed; it prints a traceback |
 
@@ -127,7 +128,7 @@ Create the role with [this trust policy](iam/github-oidc-trust-policy.json) and
 [this permission policy](iam/read-only-policy.json).
 
 [examples/scheduled-audit.yml](examples/scheduled-audit.yml) is a complete workflow that also keeps
-each run's snapshot as the next baseline. [action.yml](action.yml) lists every input. The job summary
+the last complete snapshot as the next baseline. [action.yml](action.yml) lists every input. The job summary
 and artifacts describe your infrastructure, so run it in a private repository.
 
 ## How it works
@@ -141,7 +142,7 @@ one operation more or fewer than the list contains.
 concurrency and adaptive retries. If one is denied, throttled or unreachable, the audit goes on and
 the report says what is missing. Every later step consults that record. A region that failed is not
 shown as deleted resources, a check whose inputs are incomplete is listed as not checked, and an
-incomplete audit has its own exit code.
+incomplete audit, or a comparison with an incomplete baseline, has its own exit code.
 
 **Comparison works on normalised settings.** AWS and Terraform write the same thing differently: rule
 order, `-1` against `all`, a rule inside a group or as its own resource, provider default tags. Both

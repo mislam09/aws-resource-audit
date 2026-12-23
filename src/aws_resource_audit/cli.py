@@ -33,7 +33,7 @@ exit codes:
   0  passed: everything was read, and nothing reached the --fail-on severity
   1  at least one item reached the --fail-on severity
   2  bad arguments, configuration or input file
-  3  part of the account could not be read (see --allow-incomplete)
+  3  part of the account or of the baseline could not be read (see --allow-incomplete)
   4  AWS could not be used at all
 """
 
@@ -85,7 +85,7 @@ def _parser() -> argparse.ArgumentParser:
     output.add_argument(
         "--allow-incomplete",
         action="store_true",
-        help="exit 0 instead of 3 when part of the account could not be read",
+        help="exit 0 instead of 3 when part of the account or the baseline could not be read",
     )
 
     def command(name: str, summary: str, *parents: argparse.ArgumentParser) -> None:

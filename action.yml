@@ -28,6 +28,11 @@ outputs:
   outcome:
     description: passed, threshold_reached or incomplete. Empty if there is no report.
     value: ${{ steps.audit.outputs.outcome }}
+  complete:
+    description: >-
+      "true" if this run read everything. Only then is its snapshot a safe baseline: a change to
+      something the baseline lacks is never reported.
+    value: ${{ steps.audit.outputs.complete }}
   exit-code:
     description: Exit code of the audit.
     value: ${{ steps.audit.outputs.exit-code }}
