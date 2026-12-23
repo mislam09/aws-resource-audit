@@ -1,0 +1,285 @@
+"""Turns a report into text a person can read. The terminal, Markdown and HTML outputs share it."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+
+from aws_resource_audit.analysis.findings import Finding, Subject
+from aws_resource_audit.audit import Item, Outcome, Report
+from aws_resource_audit.compare.changes import Change, Churn
+from aws_resource_audit.compare.difference import Difference
+from aws_resource_audit.model import Severity
+from aws_resource_audit.normalise import rule_text
+
+
+@dataclass(frozen=True)
+class Entry:
+    severity: Severity
+    rule: str
+    subject: Subject
+    title: str
+    points: tuple[str, ...] = ()
+    next_step: str = ""
+    confidence: str = ""
+    address: str = ""
+    cost: str = ""
+
+
+@dataclass(frozen=True)
+class Section:
+    key: str
+    title: str
+    entries: tuple[Entry, ...]
+    # Shown in place of entries, and only when the answer really is "none".
+    empty: str
+    summary: tuple[str, ...] = ()
+    footnotes: tuple[str, ...] = ()
+
+    def count(self, severity: Severity) -> int:
+        return sum(1 for e in self.entries if e.severity is severity)
+
+
+@dataclass(frozen=True)
+class Unread:
+    """One thing that was not read or not checked, and where."""
+
+    what: str
+    why: str
+    regions: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SuppressedEntry:
+    entry: Entry
+    reason: str
+    expires: str
+
+
+@dataclass(frozen=True)
+class View:
+    account_id: str
+    captured_at: str
+    regions: tuple[str, ...]
+    resource_count: int
+    headline: str
+    outcome: Outcome
+    sections: tuple[Section, ...]
+    gaps: tuple[Unread, ...]
+    not_evaluated: tuple[Unread, ...]
+    suppressed: tuple[SuppressedEntry, ...]
+    notes: tuple[str, ...]
+
+
+def printable(text: str) -> str:
+    """Escape control characters. A tag is user input and could otherwise drive the terminal."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in text)
+
+
+def _items(count: int, noun: str = "item") -> str:
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def _value(value: Any) -> str:
+    if value is None or value == "":
+        return "not set"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, list):
+        return ", ".join(_value(v) for v in value)
+    if isinstance(value, dict):
+        if "source" in value and "protocol" in value:
+            return rule_text(value)
+        if value.keys() == {"destination", "target"}:
+            return f"{value['destination']} to {value['target']}"
+        return json.dumps(value, sort_keys=True)
+    return str(value)
+
+
+def _difference(item: Difference, gained: str, lost: str, arrow: str) -> str:
+    collection = isinstance(item.before or item.after, list) or item.path in ("ingress", "egress")
+    if collection:
+        parts = []
+        if item.after is not None:
+            parts.append(f"{gained} {_value(item.after)}")
+        if item.before is not None:
+            parts.append(f"{lost} {_value(item.before)}")
+        text = f"{item.path}: {'; '.join(parts)}"
+    else:
+        text = f"{item.path}: {arrow.format(_value(item.before), _value(item.after))}"
+    return f"{text} ({item.rating.note})" if item.rating.note else text
+
+
+def _entry(item: Item, currency: str) -> Entry:
+    if isinstance(item, Finding):
+        return Entry(
+            severity=item.severity,
+            rule=item.rule,
+            subject=item.subject,
+            title=item.title,
+            points=item.evidence,
+            next_step=item.next_step,
+            confidence=item.confidence,
+            cost=f"{item.monthly_cost} {currency}/month" if item.monthly_cost is not None else "",
+        )
+    if isinstance(item, Change):
+        created = item.rule == "resource-added"
+        points = tuple(
+            f"{d.path}: {_value(d.after)} ({d.rating.note})"
+            if created
+            else _difference(d, "added", "removed", "{} -> {}")
+            for d in item.details
+        )
+        return Entry(item.severity, item.rule, item.subject, item.title, points, item.next_step)
+    return Entry(
+        severity=item.severity,
+        rule=item.rule,
+        subject=item.subject,
+        title=item.title,
+        points=tuple(
+            _difference(
+                d, "only deployed:", "only in Terraform:", "Terraform has {}, deployed is {}"
+            )
+            for d in item.details
+        ),
+        next_step=item.next_step,
+        address=item.address,
+    )
+
+
+def _churn(item: Churn) -> str:
+    who = (
+        "" if item.manager in ("aws-default", "aws-service", "instance") else f" in {item.manager}"
+    )
+    kind = {
+        "aws-default": "AWS default ",
+        "aws-service": "AWS-managed ",
+        "instance": "instance-attached ",
+    }.get(item.manager, "")
+    return (
+        f"{kind}{item.type}{who}, {item.region}: {item.before} before, {item.after} now "
+        f"({item.added} added, {item.removed} removed)"
+    )
+
+
+def _cost_summary(findings: list[Finding], currency: str, priced: bool) -> tuple[str, ...]:
+    if not priced or not findings:
+        return ()
+    costs = [f.monthly_cost for f in findings if f.monthly_cost is not None]
+    text = f"At the configured prices: {sum(costs, Decimal(0))} {currency} a month"
+    missing = len(findings) - len(costs)
+    return (
+        f"{text}, leaving out {_items(missing, 'finding')} with no price."
+        if missing
+        else f"{text}.",
+    )
+
+
+def _sections(report: Report) -> Iterable[Section]:
+    prices = report.config.prices
+    currency = prices.currency if prices else ""
+
+    def entries(items: Iterable[Item]) -> tuple[Entry, ...]:
+        return tuple(_entry(i, currency) for i in items)
+
+    if report.comparison is not None:
+        since = f"{report.comparison.before:%Y-%m-%d %H:%M} UTC"
+        churn = [_churn(c) for c in report.comparison.churn]
+        yield Section(
+            "changes",
+            f"Changes since {since}",
+            entries(report.comparison.changes),
+            "No meaningful changes.",
+            footnotes=tuple(f"Not counted as a change: {c}." for c in churn),
+        )
+    if report.drift is not None:
+        drift = report.drift
+        kinds = ", ".join(f"{name} ({n})" for name, n in drift.unsupported.items())
+        yield Section(
+            "drift",
+            "Drift from Terraform",
+            entries(drift.items),
+            "No drift in the resources that were compared.",
+            summary=(f"{drift.in_sync} of {drift.expected} supported resources match Terraform.",),
+            footnotes=(f"In the state, but of a type that is not compared: {kinds}.",)
+            if kinds
+            else (),
+        )
+    if report.findings is not None:
+        idle = [f for f in report.findings if f.category != "tagging"]
+        yield Section(
+            "unused",
+            "Unused and orphaned resources",
+            entries(idle),
+            "None found in what was read.",
+            summary=_cost_summary(idle, currency, prices is not None),
+        )
+        yield Section(
+            "tags",
+            "Tags",
+            entries(f for f in report.findings if f.category == "tagging"),
+            "Every resource that was read follows the tag policy.",
+        )
+
+
+def _group(items: Iterable[tuple[str, str, str]]) -> tuple[Unread, ...]:
+    """Collapse the same problem in several regions into one line."""
+    regions: dict[tuple[str, str], list[str]] = {}
+    for what, why, region in items:
+        found = regions.setdefault((what, why), [])
+        if region not in found:
+            found.append(region)
+    return tuple(Unread(what, why, tuple(names)) for (what, why), names in regions.items())
+
+
+def _gaps(report: Report) -> Iterable[tuple[str, str, str]]:
+    for entry in report.snapshot.gaps:
+        for gap in entry.gaps:
+            what = f"{entry.type}: {gap.field} of {gap.resources}" if gap.field else entry.type
+            if entry.status == "partial" and not gap.field:
+                what += " (partly listed)"
+            yield what, f"{gap.reason}: {gap.operation} returned {gap.code}", entry.region
+
+
+def _headline(report: Report) -> str:
+    over = len(report.over_threshold)
+    limit = report.config.fail_on
+    text = f"{_items(over)} at or above {limit.label} severity" if over and limit else ""
+    if report.complete:
+        if text:
+            return text
+        return (
+            f"Nothing at or above {limit.label} severity" if limit else "No failure threshold set"
+        )
+    return (f"{text}, and " if text else "") + "part of the account could not be read"
+
+
+def build_view(report: Report) -> View:
+    snapshot = report.snapshot
+    prices = report.config.prices
+    return View(
+        account_id=snapshot.account_id,
+        captured_at=f"{snapshot.captured_at:%Y-%m-%d %H:%M} UTC",
+        regions=snapshot.regions,
+        resource_count=len(snapshot.resources),
+        headline=_headline(report),
+        outcome=report.outcome,
+        sections=tuple(_sections(report)),
+        gaps=_group(_gaps(report)),
+        not_evaluated=_group(
+            (n.check, f"{n.subject.label}: {n.reason}" if n.subject else n.reason, n.region)
+            for n in report.not_evaluated
+        ),
+        suppressed=tuple(
+            SuppressedEntry(
+                _entry(s.item, prices.currency if prices else ""),
+                s.reason,
+                str(s.expires) if s.expires else "never",
+            )
+            for s in report.suppressed
+        ),
+        notes=tuple(report.notes),
+    )

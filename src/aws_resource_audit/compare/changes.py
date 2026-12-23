@@ -39,7 +39,13 @@ class Change:
     severity: Severity
     subject: Subject
     title: str
+    next_step: str
     details: tuple[Difference, ...] = ()
+
+
+_NEXT_STEP = (
+    "If nobody expected this, look the resource up in CloudTrail to see who did it and when."
+)
 
 
 @dataclass(frozen=True)
@@ -103,7 +109,7 @@ def changed_fields(details: list[Difference]) -> str:
 
 def _change(rule: str, base: Severity, resource: Resource, title: str, details: Any) -> Change:
     severity = max([base, *(d.rating.severity for d in details)])
-    return Change(rule, severity, Subject.of(resource), title, tuple(details))
+    return Change(rule, severity, Subject.of(resource), title, _NEXT_STEP, tuple(details))
 
 
 def _replacements(

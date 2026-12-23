@@ -1,0 +1,167 @@
+from __future__ import annotations
+
+import json
+import re
+from datetime import date
+from html.parser import HTMLParser
+
+import pytest
+from builders import NOW, resource, snapshot
+
+from aws_resource_audit.audit import Outcome, Report, build_report
+from aws_resource_audit.config import Config, Suppression
+from aws_resource_audit.model import Severity, Status
+from aws_resource_audit.report.document import render_json
+from aws_resource_audit.report.html import render_html
+from aws_resource_audit.report.markdown import render_markdown
+from aws_resource_audit.report.terminal import render_terminal
+
+TODAY = NOW.date()
+HOSTILE = "<script>alert(1)</script>|[x](http://evil.example)`\n# heading \x1b[2J\u202e"
+
+
+def volume(name: str = "data", id_: str = "vol-1"):
+    return resource(
+        "ec2/volume",
+        id_,
+        config={"size_gib": 10, "volume_type": "gp3"},
+        observed={"state": "available", "created_at": "2026-01-01T00:00:00Z", "attached_to": []},
+        tags={"Name": name},
+        name=name,
+    )
+
+
+def report(*resources, config: Config | None = None, **kwargs) -> Report:
+    return build_report(snapshot(*resources, **kwargs), config or Config(), TODAY)
+
+
+BROKEN = {("ec2/volume", "us-east-1"): Status.FAILED}
+
+
+# --- Outcome
+
+
+def test_nothing_found_and_could_not_look_have_different_outcomes():
+    clean, blind = report(), report(broken=BROKEN)
+    assert (clean.outcome, blind.outcome) == (Outcome.PASSED, Outcome.INCOMPLETE)
+    for render in (render_terminal, render_markdown, render_html):
+        assert "could not be read" not in render(clean)
+        assert "could not be read" in render(blind)
+        assert "ec2/volume" in render(blind)
+
+
+@pytest.mark.parametrize(
+    ("fail_on", "outcome"),
+    [
+        (Severity.HIGH, Outcome.PASSED),
+        (Severity.MEDIUM, Outcome.THRESHOLD_REACHED),
+        (None, Outcome.PASSED),
+    ],
+)
+def test_threshold_decides_the_outcome(fail_on, outcome):
+    assert report(volume(), config=Config(fail_on=fail_on)).outcome is outcome
+
+
+def test_reaching_the_threshold_outranks_being_incomplete():
+    gap = {("rds/db-instance", "us-east-1"): Status.FAILED}
+    result = report(volume(), config=Config(fail_on=Severity.MEDIUM), broken=gap)
+    assert result.outcome is Outcome.THRESHOLD_REACHED
+    assert "could not be read" in render_terminal(result)
+
+
+def test_an_analysis_that_was_not_run_is_absent_rather_than_empty():
+    body = json.loads(render_json(report()))
+    assert body["findings"] == []
+    assert body["drift"] is None
+    assert "Terraform" not in render_markdown(report())
+
+
+# --- Suppressions
+
+
+def suppress(expires: date | None, resource_: str = "vol-1", rule: str = "volume-unattached"):
+    entry = Suppression(rule, resource_, "restore test", expires)
+    return report(volume(), config=Config(suppressions=(entry,), fail_on=Severity.MEDIUM))
+
+
+@pytest.mark.parametrize("pattern", ["vol-1", "data", "arn:aws:ec2:*:volume/vol-1", "vol-*"])
+def test_suppression_matches_id_name_or_arn(pattern):
+    result = suppress(None, pattern)
+    assert result.outcome is Outcome.PASSED
+    assert [s.reason for s in result.suppressed] == ["restore test"]
+    assert "restore test" in render_terminal(result)
+
+
+def test_suppression_lasts_through_its_expiry_date_and_no_longer():
+    assert suppress(TODAY).outcome is Outcome.PASSED
+    expired = suppress(date(2026, 5, 31))
+    assert expired.outcome is Outcome.THRESHOLD_REACHED
+    assert "expired on 2026-05-31" in expired.notes[0]
+
+
+def test_suppression_that_matches_nothing_is_pointed_out():
+    assert "matched nothing" in suppress(None, "vol-9").notes[0]
+
+
+def test_suppression_for_an_analysis_that_did_not_run_is_not_called_unused():
+    assert suppress(None, "*", rule="drift-unmanaged").notes == []
+
+
+def test_suppression_is_not_called_unused_when_its_resource_may_be_unread():
+    entry = Suppression("volume-unattached", "vol-1", "x", None)
+    assert report(config=Config(suppressions=(entry,)), broken=BROKEN).notes == []
+
+
+# --- Hostile names. Anyone who can tag a resource controls this text.
+
+
+class Page(HTMLParser):
+    def __init__(self, text: str):
+        super().__init__()
+        self.tags: list[str] = []
+        self.text = ""
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append(tag)
+
+    def handle_data(self, data):
+        self.text += data
+
+
+def test_html_escapes_names():
+    hostile, plain = Page(render_html(report(volume(HOSTILE)))), Page(render_html(report(volume())))
+    assert hostile.tags == plain.tags
+    assert "<script>alert(1)</script>" in hostile.text
+
+
+def test_html_loads_nothing_and_allows_only_its_own_script():
+    page = render_html(report(volume()))
+    assert not re.search(r"""(src|href)=["'](?!#)""", page)
+    assert "default-src 'none'" in page
+    assert page.count("<script") == 1
+
+
+def test_markdown_makes_names_inert():
+    row = next(
+        line for line in render_markdown(report(volume(HOSTILE))).splitlines() if "alert" in line
+    )
+    assert "<script" not in row
+    assert "](http" not in row
+    assert "http://" not in row
+    assert "\x1b" not in row
+    # Three cells: an unescaped pipe would add one.
+    assert len(re.findall(r"(?<!\\)\|", row)) == 4
+
+
+def test_terminal_does_not_emit_control_characters():
+    text = render_terminal(report(volume(HOSTILE)))
+    assert "\x1b" not in text
+    assert "\u202e" not in text
+
+
+def test_markdown_is_capped_for_the_job_summary():
+    many = [volume(f"disk-{n}", f"vol-{n}") for n in range(3000)]
+    text = render_markdown(report(*many))
+    assert len(text.encode()) < 1024 * 1024
+    assert "2950 more in the HTML and JSON reports" in text

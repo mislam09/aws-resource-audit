@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{ script_hash }}'; base-uri 'none'; form-action 'none'">
+<title>AWS Resource Audit: {{ view.account_id }}, {{ view.captured_at }}</title>
+<style>
+{{ css | safe }}</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>AWS Resource Audit</h1>
+  <p class="verdict"><span class="{{ outcome_class }}">{{ outcome }}.</span> {{ view.headline }}</p>
+  <p class="muted">Account {{ view.account_id }}, read {{ view.captured_at }}. {{ view.resource_count }} resources in {{ view.regions | join(", ") }}.</p>
+</header>
+
+{% if view.gaps %}
+<section class="notice" aria-labelledby="gaps">
+  <h2 id="gaps">Could not read</h2>
+  <p>Resources here are missing from this report. That does not mean they are fine.</p>
+  <ul>
+  {% for item in view.gaps %}
+    <li><strong>{{ item.what }}</strong> in {{ item.regions | join(", ") }}. {{ item.why }}</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<table>
+  <thead><tr><td></td>{% for s in severities %}<th scope="col">{{ s.label | capitalize }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for section in view.sections %}
+    <tr><th scope="row"><a href="#{{ section.key }}">{{ section.title }}</a></th>{% for s in severities %}{% set n = section.count(s) %}<td{% if not n %} class="zero"{% endif %}>{{ n }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<div id="filters" hidden>
+  <label>Filter <input id="filter-text" type="search" placeholder="name, ID, rule, region" autocomplete="off"></label>
+  <label>Severity
+    <select id="filter-severity">
+      <option value="0">all</option>
+      <option value="1">low and above</option>
+      <option value="2">medium and above</option>
+      <option value="3">high only</option>
+    </select>
+  </label>
+  <span id="filter-status" class="muted" role="status"></span>
+</div>
+
+{% macro entry_row(entry) %}
+<details data-severity="{{ entry.severity.value }}"{% if entry.severity.value == 3 %} open{% endif %}>
+  <summary>
+    <span class="severity severity-{{ entry.severity.value }}">{{ entry.severity.label | capitalize }}</span>
+    <span class="name">{{ entry.address or entry.subject.label }}</span>
+    <span class="where">{{ entry.subject.type }}{% if entry.subject.region != "unknown" %}, {{ entry.subject.region }}{% endif %}</span>
+    <span class="title">{{ entry.title }}</span>
+  </summary>
+  <div class="body">
+  {% if entry.points %}
+    <ul>{% for point in entry.points %}<li>{{ point }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if entry.next_step %}
+    <p><strong>Next step.</strong> {{ entry.next_step }}</p>
+  {% endif %}
+    <p class="muted">Rule <code>{{ entry.rule }}</code>{% if entry.confidence %}, {{ entry.confidence }} confidence{% endif %}{% if entry.cost %}, {{ entry.cost }}{% endif %}.
+    {% if entry.address %}Deployed as {{ entry.subject.label }}.{% endif %}
+    {% if entry.subject.arn %}<br><code>{{ entry.subject.arn }}</code>{% endif %}</p>
+  </div>
+</details>
+{% endmacro %}
+
+{% for section in view.sections %}
+<section data-section aria-labelledby="{{ section.key }}">
+  <h2 id="{{ section.key }}">{{ section.title }}</h2>
+  {% for line in section.summary %}
+  <p class="muted">{{ line }}</p>
+  {% endfor %}
+  <div class="entries">
+  {% for entry in section.entries %}
+  {{ entry_row(entry) }}
+  {% else %}
+  <p class="empty">{{ section.empty }}</p>
+  {% endfor %}
+  <p class="empty no-match" hidden>Nothing here matches the filter.</p>
+  </div>
+  {% for line in section.footnotes %}
+  <p class="muted footnote">{{ line }}</p>
+  {% endfor %}
+</section>
+{% endfor %}
+
+{% if view.not_evaluated %}
+<section aria-labelledby="unchecked">
+  <h2 id="unchecked">Not checked</h2>
+  <p class="muted">These questions could not be answered from what was read.</p>
+  <ul class="plain">
+  {% for item in view.not_evaluated %}
+    <li><strong>{{ item.what }}</strong> in {{ item.regions | join(", ") }}: {{ item.why }}</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if view.suppressed %}
+<section aria-labelledby="suppressed">
+  <h2 id="suppressed">Suppressed</h2>
+  <ul class="plain">
+  {% for item in view.suppressed %}
+    <li><code>{{ item.entry.rule }}</code> on {{ item.entry.subject.label }}: {{ item.reason }} (expires: {{ item.expires }})</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if view.notes %}
+<section aria-labelledby="notes">
+  <h2 id="notes">Notes</h2>
+  <ul class="plain">{% for note in view.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+</main>
+<script>{{ script | safe }}</script>
+</body>
+</html>
