@@ -110,8 +110,14 @@ def detect(state: list[StateResource], snapshot: Snapshot) -> Drift:
 
     for expected in translation.expected:
         actual = deployed.get((expected.type, expected.id))
-        # Names such as a function's repeat across regions and accounts.
-        if actual and expected.region and actual.region != expected.region:
+        # Names such as a function's repeat across regions and accounts. Bucket names do not, and
+        # buckets are the only type whose region can be unread.
+        if (
+            actual
+            and expected.region
+            and actual.region != expected.region
+            and "region" not in actual.unknown
+        ):
             actual = next(
                 (
                     r

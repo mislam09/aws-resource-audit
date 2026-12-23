@@ -441,6 +441,14 @@ def test_a_bucket_is_expected_in_its_own_region_and_not_the_provider_s():
     assert "it is in eu-west-1, which this audit did not read" in result.not_compared[0].reason
 
 
+def test_a_bucket_whose_region_could_not_be_read_is_found_by_its_name():
+    """No two buckets share a name, so this one is deployed, wherever it is."""
+    state = managed("aws_s3_bucket", bucket="b", arn="arn:aws:s3:::b", bucket_region=REGION)
+    found = resource("s3/bucket", "b", region="unknown", unknown=("region",))
+    result = drift([state], found)
+    assert (result.items, result.not_compared, result.in_sync) == ([], [], 1)
+
+
 def test_region_is_inferred_when_the_rest_of_the_state_agrees():
     """Before provider 6, a NAT gateway's state did not say which region it is in."""
     gateway = managed("aws_nat_gateway", id="nat-1", subnet_id="subnet-1")
