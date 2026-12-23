@@ -115,11 +115,11 @@ jobs:
 
       - name: Check both results
         run: |
-          test "$STRICT" = "failure threshold_reached true 1"
-          test "$LENIENT" = "success passed true 0"
+          test "$STRICT" = "failure threshold_reached true true 1"
+          test "$LENIENT" = "success passed true true 0"
           test "$(jq '.regions | length' second/report.json)" = 3
           test "$(jq '.changes.items | length' second/report.json)" = 0
           jq -e '.complete and ([.findings[].rule] | index("volume-unattached"))' second/report.json
         env:
-          STRICT: ${{ steps.strict.outcome }} ${{ steps.strict.outputs.outcome }} ${{ steps.strict.outputs.complete }} ${{ steps.strict.outputs.exit-code }}
-          LENIENT: ${{ steps.lenient.outcome }} ${{ steps.lenient.outputs.outcome }} ${{ steps.lenient.outputs.complete }} ${{ steps.lenient.outputs.exit-code }}
+          STRICT: ${{ steps.strict.outcome }} ${{ steps.strict.outputs.outcome }} ${{ steps.strict.outputs.complete }} ${{ steps.strict.outputs.next-baseline }} ${{ steps.strict.outputs.exit-code }}
+          LENIENT: ${{ steps.lenient.outcome }} ${{ steps.lenient.outputs.outcome }} ${{ steps.lenient.outputs.complete }} ${{ steps.lenient.outputs.next-baseline }} ${{ steps.lenient.outputs.exit-code }}
