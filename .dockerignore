@@ -1,0 +1,7 @@
+*
+!LICENSE
+!README.md
+!pyproject.toml
+!src
+!uv.lock
+**/__pycache__

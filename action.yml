@@ -1,0 +1,53 @@
+name: AWS Resource Audit
+description: Read-only audit of an AWS account, with a job summary and full reports.
+branding:
+  icon: search
+  color: gray-dark
+
+inputs:
+  config:
+    description: Path to the YAML configuration, relative to the workspace.
+  regions:
+    description: Regions to read, separated by spaces, or "all". Overrides the configuration.
+  snapshot:
+    description: Audit this saved snapshot instead of AWS.
+  baseline:
+    description: Earlier snapshot to compare with. Skipped, with a notice, if the file does not exist.
+  terraform-state:
+    description: State files to compare with, one per line.
+  fail-on:
+    description: "Fail at this severity or above: info, low, medium, high or none."
+  allow-incomplete:
+    description: Set to "true" to pass even when part of the account could not be read.
+    default: "false"
+  output-dir:
+    description: Where to write report.json, report.md, report.html and snapshot.json.
+    default: aws-audit
+
+outputs:
+  outcome:
+    description: passed, threshold_reached or incomplete. Empty if there is no report.
+    value: ${{ steps.audit.outputs.outcome }}
+  exit-code:
+    description: Exit code of the audit.
+    value: ${{ steps.audit.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Build the audit image
+      shell: bash
+      run: docker build --quiet --tag aws-resource-audit:action "$GITHUB_ACTION_PATH"
+    - name: Audit
+      id: audit
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/action/run.sh"'
+      env:
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_REGIONS: ${{ inputs.regions }}
+        INPUT_SNAPSHOT: ${{ inputs.snapshot }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_TERRAFORM_STATE: ${{ inputs.terraform-state }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_ALLOW_INCOMPLETE: ${{ inputs.allow-incomplete }}
+        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}

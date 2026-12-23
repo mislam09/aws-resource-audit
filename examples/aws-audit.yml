@@ -1,0 +1,46 @@
+# Every setting is optional. An unknown key is an error.
+
+regions: [us-east-1, eu-west-1] # or: all
+
+# Types to leave out. Checks that depend on them are reported as not checked.
+exclude_types: [ec2/image]
+
+tags:
+  required:
+    - Owner
+    - key: Environment
+      allowed: [prod, staging, dev]
+  # IDs or names to skip; * matches anything. The default is ["/aws/*"], the log groups that AWS
+  # services create.
+  exempt: ["/aws/*", "vendor-*"]
+
+thresholds:
+  stopped_instance_days: 14
+  unattached_volume_days: 7
+  snapshot_days: 180
+
+# Accepted findings, changes and drift. "resource" is an ID, name or ARN and may contain *.
+suppressions:
+  - rule: volume-unattached
+    resource: vol-0123456789abcdef0
+    reason: Restore test, ticket OPS-112
+    expires: 2027-03-31 # still applies on this day; use "never" for no end
+  - rule: drift-unmanaged
+    resource: "legacy-*"
+    reason: Managed by hand until the migration
+    expires: 2027-06-30
+
+# Costs appear only for prices given here. Look yours up; these numbers are placeholders.
+prices:
+  currency: USD
+  volume_gib_month: { gp3: 1.00, gp2: 1.00 }
+  snapshot_gib_month: 1.00
+  elastic_ip_hour: 1.00
+  nat_gateway_hour: 1.00
+  load_balancer_hour: 1.00
+  log_gib_month: 1.00
+
+fail_on: high # info, low, medium, high or none
+
+concurrency: 8 # parallel reads
+max_attempts: 8 # tries per call, with adaptive backoff when AWS throttles

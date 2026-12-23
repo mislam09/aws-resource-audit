@@ -1,0 +1,60 @@
+# Copy to .github/workflows/aws-audit.yml. Audits the account every weekday and compares it with
+# the previous run and with Terraform.
+name: AWS audit
+
+on:
+  schedule:
+    - cron: "17 6 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # lets the job exchange its GitHub token for AWS credentials
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::111122223333:role/aws-resource-audit
+          aws-region: us-east-1
+
+      # The snapshot of the previous run. The first run has none and reports no changes.
+      - uses: actions/cache/restore@v6
+        with:
+          path: aws-audit-baseline
+          key: aws-audit-${{ github.run_id }}
+          restore-keys: aws-audit-
+
+      # Optional. Write the state outside the workspace's output folder, and never upload it:
+      # state files hold secrets.
+      #
+      # - uses: hashicorp/setup-terraform@v4
+      # - run: |
+      #     terraform -chdir=infrastructure init -input=false
+      #     terraform -chdir=infrastructure show -json > terraform-state.json
+
+      - uses: mislam09/aws-resource-audit@v0.1.0
+        with:
+          config: aws-audit.yml
+          baseline: aws-audit-baseline/snapshot.json
+          # terraform-state: terraform-state.json
+
+      - name: Keep this run's snapshot as the next baseline
+        if: always() && hashFiles('aws-audit/snapshot.json') != ''
+        run: mkdir -p aws-audit-baseline && cp aws-audit/snapshot.json aws-audit-baseline/
+      - uses: actions/cache/save@v6
+        if: always() && hashFiles('aws-audit/snapshot.json') != ''
+        with:
+          path: aws-audit-baseline
+          key: aws-audit-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: aws-audit
+          path: aws-audit
+          retention-days: 30
