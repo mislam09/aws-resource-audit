@@ -94,7 +94,9 @@ _TARGET_GROUP = _Mapping(
         "vpc_id": _Field("vpc_id", _or_none),
         "target_type": _Field("target_type"),
         "health_check_path": _Field("health_check", lambda v: _first(v).get("path") or None),
-        "health_check_protocol": _Field("health_check", lambda v: _first(v).get("protocol")),
+        "health_check_protocol": _Field(
+            "health_check", lambda v: _first(v).get("protocol") or None
+        ),
     },
 )
 _SECURITY_GROUP = _Mapping(
@@ -453,6 +455,9 @@ def translate(state: list[StateResource]) -> Translation:
                 groups.append((expected, resource))
             elif resource.type == "aws_instance":
                 expected.owns = _owned_by_instance(resource.values)
+            elif expected.config.get("kind") == "gateway":
+                # Terraform records "not internal", but these have no scheme at all.
+                expected.config.pop("scheme", None)
             elif resource.type == "aws_db_instance":
                 _refine_database(expected, resource.values)
     _add_rules(groups, rules)

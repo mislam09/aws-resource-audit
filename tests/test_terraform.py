@@ -14,6 +14,7 @@ from aws_resource_audit.terraform.drift import REDACTED, Drift, detect
 from aws_resource_audit.terraform.state import StateResource, read_state
 
 ARN = f"arn:aws:ec2:{REGION}:{ACCOUNT}"
+ELB = f"arn:aws:elasticloadbalancing:{REGION}:{ACCOUNT}"
 
 
 def managed(type_: str, sensitive: tuple[str, ...] = (), **values: Any) -> StateResource:
@@ -224,6 +225,49 @@ def test_log_retention_of_zero_means_never_expire():
     assert drift([state], deployed).items == []
     deployed.config["retention_days"] = 7
     assert len(drift([state], deployed).items) == 1
+
+
+# The next two use the values that AWS provider 6 records after an apply.
+
+
+def test_a_target_group_of_functions_has_no_health_check_protocol():
+    state = managed(
+        "aws_lb_target_group",
+        arn=f"{ELB}:targetgroup/fn/1",
+        name="fn",
+        target_type="lambda",
+        protocol=None,
+        port=None,
+        vpc_id=None,
+        health_check=[{"enabled": False, "path": "/", "port": "", "protocol": ""}],
+    )
+    config = {
+        "name": "fn",
+        "target_type": "lambda",
+        "protocol": None,
+        "port": None,
+        "vpc_id": None,
+        "health_check_path": "/",
+        "health_check_protocol": None,
+    }
+    deployed = resource("elb/target-group", f"{ELB}:targetgroup/fn/1", config=config)
+    assert drift([state], deployed).items == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "internal", "scheme"),
+    [
+        ("application", False, "internet-facing"),
+        ("network", True, "internal"),
+        # Terraform says "not internal", but a gateway balancer has no scheme at all.
+        ("gateway", False, None),
+    ],
+)
+def test_load_balancer_scheme(kind, internal, scheme):
+    arn = f"{ELB}:loadbalancer/x/1"
+    state = managed("aws_lb", arn=arn, name="x", load_balancer_type=kind, internal=internal)
+    config = {"name": "x", "kind": kind, "scheme": scheme}
+    assert drift([state], resource("elb/load-balancer", arn, config=config)).items == []
 
 
 def test_bucket_settings_come_from_their_own_resources():
