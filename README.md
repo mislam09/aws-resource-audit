@@ -174,6 +174,8 @@ environment variables only the names are kept.
   IAM policies are not read, so a change that makes a bucket public through them is not reported.
 - The account-level S3 public access block is not read. While it is on, a bucket that loses its own
   block is not exposed, and the change is still ranked high.
+- A resource that is deleted while the audit runs can be listed and then not be found. That is
+  recorded as a gap, and the run counts as incomplete.
 - Drift is measured against the state file, that is, the last applied configuration. It does not
   evaluate `.tf` files.
 
