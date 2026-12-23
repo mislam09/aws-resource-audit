@@ -373,6 +373,9 @@ def target_group(registered: int, lb: Resource | None = None, **kwargs) -> Resou
         # The usual pair: port 80 redirects to port 443, which forwards.
         [["redirect"], ["forward"]],
         [["redirect"], ["authenticate-oidc", "forward"]],
+        # A group is attached, so a rule other than the default must forward to it. The
+        # Kubernetes load balancer controller sets balancers up like this.
+        [["fixed-response"]],
         [],
     ],
 )

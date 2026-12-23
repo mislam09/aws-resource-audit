@@ -85,7 +85,7 @@ Settings such as the tag policy, age limits, suppressions and prices go in a YAM
 | `nat-gateway-unrouted` | No route table points to it | |
 | `snapshot-orphaned` | Made for an image that is now deregistered | Copies that somebody made, such as for disaster recovery |
 | `snapshot-old` | Older than 180 days | Snapshots behind an image or launch template, or managed by a backup policy. Copies get low confidence |
-| `load-balancer-idle` | No listeners, or no registered targets | Balancers that only redirect or return a fixed response |
+| `load-balancer-idle` | No listeners, or no registered targets | Balancers that only redirect or return a fixed response, with no target group attached |
 | `target-group-unattached` | Belongs to no load balancer | |
 | `db-instance-stopped` | Stopped | |
 | `log-group-orphaned` | A Lambda log group whose function is gone or logs elsewhere | Lambda@Edge groups, and groups a function is configured to use |

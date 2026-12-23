@@ -473,8 +473,12 @@ def _old_snapshot(
     )
 
 
-def _serves_without_targets(balancer: Resource) -> bool:
-    """Redirects and fixed responses need no targets. One listener that forwards does."""
+def _answers_by_itself(balancer: Resource) -> bool:
+    """Whether every default action is a redirect or a fixed response, which need no targets.
+
+    The other rules of a listener are not read, but a target group names the balancers whose rules
+    forward to it.
+    """
     return all(
         {"redirect", "fixed-response"} & set(item["default_actions"])
         for item in balancer.config["listeners"]
@@ -498,22 +502,23 @@ def idle_load_balancers(region: Region) -> Iterator[Finding | NotEvaluated]:
                 Subject.of(balancer),
             )
             continue
+        alone = _answers_by_itself(balancer)
         if not balancer.config["listeners"]:
-            evidence = "It has no listeners, so it accepts no connections"
-        elif _serves_without_targets(balancer) or any(
-            g.observed["targets"]["registered"] for g in groups
-        ):
+            evidence = ["It has no listeners, so it accepts no connections"]
+        elif (alone and not groups) or any(g.observed["targets"]["registered"] for g in groups):
             continue
         else:
-            evidence = "No target is registered in any of its target groups"
+            evidence = ["No target is registered in any of its target groups"]
+            if alone:
+                evidence.append("By default it only redirects or returns a fixed response")
         yield _idle_balancer(region, balancer, evidence)
 
     for balancer in region.all("elb/classic-load-balancer"):
         if not balancer.observed["instances"]:
-            yield _idle_balancer(region, balancer, "It has no registered instances")
+            yield _idle_balancer(region, balancer, ["It has no registered instances"])
 
 
-def _idle_balancer(region: Region, balancer: Resource, evidence: str) -> Finding:
+def _idle_balancer(region: Region, balancer: Resource, evidence: list[str]) -> Finding:
     created = balancer.observed.get("created_at")
     return region.finding(
         "load-balancer-idle",
@@ -522,7 +527,7 @@ def _idle_balancer(region: Region, balancer: Resource, evidence: str) -> Finding
         Confidence.MEDIUM,
         balancer,
         "Load balancer has nothing behind it",
-        [evidence, *([f"Created {created[:10]}"] if created else [])],
+        [*evidence, *([f"Created {created[:10]}"] if created else [])],
         "Check that no service scaled to zero registers here, and that no DNS record points to "
         "it, then delete it.",
         cost_of=[balancer],
