@@ -167,6 +167,15 @@ def test_group_named_by_something_without_an_interface_is_in_use(type_):
     assert found(snapshot(security_group("sg-1"), user), "security-group-unused") == []
 
 
+def test_group_that_a_launch_template_gives_by_name_is_in_use():
+    template = resource("ec2/launch-template", "lt-1", config={"security_groups": ["legacy"]})
+    groups = [
+        security_group("sg-1", [tcp(80, "sg-2")], name="legacy"),
+        security_group("sg-2", name="source"),
+    ]
+    assert found(snapshot(*groups, template), "security-group-unused") == []
+
+
 def test_default_group_is_not_reported():
     default = security_group("sg-1", name="default", managed_by=Manager("aws-default", ""))
     analysis = analyse(snapshot(default), Config())

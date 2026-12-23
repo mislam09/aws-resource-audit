@@ -206,6 +206,29 @@ def test_buckets_outside_the_audited_regions_are_left_out(aws):
     assert [b.id for b in find(snapshot, "s3/bucket")] == ["here"]
 
 
+def test_disabled_images_are_requested(aws):
+    """AWS leaves them out by default, which would make their snapshots look orphaned."""
+    clients = Clients()
+    asked = []
+    clients.get("ec2", EAST).meta.events.register(
+        "provide-client-params.ec2.DescribeImages", lambda params, **_: asked.append(params)
+    )
+    collect(clients, [EAST], ["ec2/image"])
+    assert [p["IncludeDisabled"] for p in asked] == [True]
+
+
+def test_launch_template_groups_are_read_by_id_and_by_name(aws):
+    ec2 = boto3.client("ec2", region_name=EAST)
+    for name, data in (
+        ("a", {"SecurityGroups": ["legacy"], "SecurityGroupIds": ["sg-1"]}),
+        ("b", {"NetworkInterfaces": [{"DeviceIndex": 0, "Groups": ["sg-2"]}]}),
+    ):
+        ec2.create_launch_template(LaunchTemplateName=name, LaunchTemplateData=data)
+    snapshot = collect(Clients(), [EAST], ["ec2/launch-template"])
+    groups = {t.name: t.config["security_groups"] for t in snapshot.resources}
+    assert groups == {"a": ["legacy", "sg-1"], "b": ["sg-2"]}
+
+
 def test_terminated_instances_are_not_inventory(aws):
     ec2 = boto3.client("ec2")
     created = ec2.run_instances(ImageId="ami-1", MinCount=2, MaxCount=2)["Instances"]

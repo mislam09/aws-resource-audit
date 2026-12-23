@@ -264,16 +264,18 @@ def unused_security_groups(region: Region) -> Iterator[Finding]:
     groups = {g.id: g for g in region.all("ec2/security-group")}
     # Interfaces cover anything running. The rest matter when they have no interface right now:
     # an idle Lambda function loses its interfaces, and a launch template never had one.
-    in_use = {
+    named = {
         group for user in region.all(*_GROUP_USERS) for group in user.config["security_groups"]
     }
+    # Launch templates can name a group instead of giving its ID.
+    in_use = {g.id for g in groups.values() if g.id in named or g.name in named}
     # A group that an in-use group's rules name is load-bearing too, and so on outward.
-    frontier = in_use & groups.keys()
+    frontier = in_use
     while frontier:
         frontier = {
             target for source in frontier for target in _referenced_groups(groups[source])
         } & (groups.keys() - in_use)
-        in_use |= frontier
+        in_use = in_use | frontier
 
     referenced_by: dict[str, list[str]] = {}
     for group in groups.values():

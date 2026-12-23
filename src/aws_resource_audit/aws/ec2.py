@@ -115,7 +115,10 @@ def snapshots(scope: Scope) -> Iterator[Resource]:
 
 
 def images(scope: Scope) -> Iterator[Resource]:
-    for item in scope.pages("ec2", "describe_images", "Images", Owners=["self"]):
+    # Without IncludeDisabled a disabled image looks deregistered, and its snapshots orphaned.
+    for item in scope.pages(
+        "ec2", "describe_images", "Images", Owners=["self"], IncludeDisabled=True
+    ):
         tags = aws_tags(item.get("Tags"))
         yield Resource(
             type="ec2/image",
@@ -315,7 +318,12 @@ def launch_templates(scope: Scope) -> Iterator[Resource]:
         versions.setdefault(template_id, {})[item["VersionNumber"]] = item["LaunchTemplateData"]
     for template_id, by_number in versions.items():
         used = list(by_number.values())
-        groups = {g for data in used for g in data.get("SecurityGroupIds", [])} | {
+        # Groups may be given by ID or, in a default VPC, by name.
+        groups = {
+            g
+            for data in used
+            for g in [*data.get("SecurityGroupIds", []), *data.get("SecurityGroups", [])]
+        } | {
             g
             for data in used
             for interface in data.get("NetworkInterfaces", [])
