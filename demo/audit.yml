@@ -1,0 +1,17 @@
+# Configuration for the demo account.
+
+regions: [us-east-1, us-west-2]
+
+tags:
+  required:
+    - Owner
+    - key: Environment
+      allowed: [prod, staging, dev]
+
+suppressions:
+  - rule: instance-stopped
+    resource: bastion-old
+    reason: Started by hand when the VPN is down
+    expires: never
+
+fail_on: high

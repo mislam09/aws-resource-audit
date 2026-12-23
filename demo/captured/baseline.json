@@ -1,0 +1,1738 @@
+{
+  "account_id": "123456789012",
+  "captured_at": "2026-12-23T18:20:51Z",
+  "coverage": [
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "ec2/elastic-ip"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "ec2/elastic-ip"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "ec2/image"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "ec2/image"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "ec2/instance"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "ec2/instance"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "ec2/launch-template"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "ec2/launch-template"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "ec2/nat-gateway"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "ec2/nat-gateway"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "ec2/network-interface"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "ec2/network-interface"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "ec2/route-table"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "ec2/route-table"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "ec2/security-group"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "ec2/security-group"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "ec2/snapshot"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "ec2/snapshot"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "ec2/volume"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "ec2/volume"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "elb/classic-load-balancer"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "elb/classic-load-balancer"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "elb/load-balancer"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "elb/load-balancer"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "elb/target-group"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "elb/target-group"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "lambda/function"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "lambda/function"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "logs/log-group"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "logs/log-group"
+    },
+    {
+      "gaps": [],
+      "region": "us-east-1",
+      "status": "complete",
+      "type": "rds/db-instance"
+    },
+    {
+      "gaps": [],
+      "region": "us-west-2",
+      "status": "complete",
+      "type": "rds/db-instance"
+    },
+    {
+      "gaps": [],
+      "region": "global",
+      "status": "complete",
+      "type": "s3/bucket"
+    }
+  ],
+  "regions": [
+    "us-east-1",
+    "us-west-2"
+  ],
+  "resources": [
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:elastic-ip/eipalloc-4396923065e3d5e44",
+      "config": {
+        "public_ip": "127.190.174.181"
+      },
+      "id": "eipalloc-4396923065e3d5e44",
+      "managed_by": null,
+      "name": "nat",
+      "observed": {
+        "associated": true,
+        "instance_id": null,
+        "network_interface_id": "eni-ee146a3560a1ddcd8"
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "nat",
+        "Owner": "platform"
+      },
+      "type": "ec2/elastic-ip",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:elastic-ip/eipalloc-7f06dec9a35a4de2c",
+      "config": {
+        "public_ip": "127.22.231.57"
+      },
+      "id": "eipalloc-7f06dec9a35a4de2c",
+      "managed_by": null,
+      "name": "",
+      "observed": {
+        "associated": false,
+        "instance_id": null,
+        "network_interface_id": null
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/elastic-ip",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-0ffc3ea570c12a4a5",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "detailed_monitoring": false,
+        "iam_instance_profile": null,
+        "image_id": "ami-0abcdef1234567890",
+        "imds_tokens": "required",
+        "instance_type": "t3.medium",
+        "key_name": null,
+        "security_groups": [
+          "sg-c4ad338c9448b25ef"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-db506fb9d4d7d7ab6"
+      },
+      "id": "i-0ffc3ea570c12a4a5",
+      "managed_by": null,
+      "name": "api-1",
+      "observed": {
+        "launched_at": "2026-12-23T18:19:28Z",
+        "public_ip": null,
+        "state": "running",
+        "state_reason": null,
+        "volumes": [
+          "vol-fe4075d348cb80109"
+        ]
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "api-1",
+        "Owner": "platform"
+      },
+      "type": "ec2/instance",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-323dc1644f9ede8da",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "detailed_monitoring": false,
+        "iam_instance_profile": null,
+        "image_id": "ami-0abcdef1234567890",
+        "imds_tokens": "required",
+        "instance_type": "t3.medium",
+        "key_name": null,
+        "security_groups": [
+          "sg-c4ad338c9448b25ef"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-db506fb9d4d7d7ab6"
+      },
+      "id": "i-323dc1644f9ede8da",
+      "managed_by": null,
+      "name": "api-0",
+      "observed": {
+        "launched_at": "2026-12-23T18:19:28Z",
+        "public_ip": null,
+        "state": "running",
+        "state_reason": null,
+        "volumes": [
+          "vol-3592c7e5df2fa6c4d",
+          "vol-94bc0e05ff7123c7f"
+        ]
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "api-0",
+        "Owner": "platform"
+      },
+      "type": "ec2/instance",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-5fd3a11aff1a0288e",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "detailed_monitoring": false,
+        "iam_instance_profile": null,
+        "image_id": "ami-0abcdef1234567890",
+        "imds_tokens": "optional",
+        "instance_type": "t3.small",
+        "key_name": null,
+        "security_groups": [
+          "sg-c4ad338c9448b25ef"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-db506fb9d4d7d7ab6"
+      },
+      "id": "i-5fd3a11aff1a0288e",
+      "managed_by": {
+        "kind": "auto-scaling-group",
+        "name": "web"
+      },
+      "name": "web",
+      "observed": {
+        "launched_at": "2026-12-23T18:19:33Z",
+        "public_ip": null,
+        "state": "running",
+        "state_reason": null,
+        "volumes": [
+          "vol-62a07c37dd3dbbd0a"
+        ]
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "web",
+        "Owner": "platform",
+        "aws:autoscaling:groupName": "web",
+        "aws:ec2launchtemplate:id": "lt-13fb552fe60b0d421",
+        "aws:ec2launchtemplate:version": "1"
+      },
+      "type": "ec2/instance",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-a2986c4485f3a5b6b",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "detailed_monitoring": false,
+        "iam_instance_profile": null,
+        "image_id": "ami-0abcdef1234567890",
+        "imds_tokens": "optional",
+        "instance_type": "t3.small",
+        "key_name": null,
+        "security_groups": [
+          "sg-c4ad338c9448b25ef"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-db506fb9d4d7d7ab6"
+      },
+      "id": "i-a2986c4485f3a5b6b",
+      "managed_by": {
+        "kind": "auto-scaling-group",
+        "name": "web"
+      },
+      "name": "web",
+      "observed": {
+        "launched_at": "2026-12-23T18:19:33Z",
+        "public_ip": null,
+        "state": "running",
+        "state_reason": null,
+        "volumes": [
+          "vol-83c039349161cfa19"
+        ]
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "web",
+        "Owner": "platform",
+        "aws:autoscaling:groupName": "web",
+        "aws:ec2launchtemplate:id": "lt-13fb552fe60b0d421",
+        "aws:ec2launchtemplate:version": "1"
+      },
+      "type": "ec2/instance",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-a98fffadfe9e58bc0",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "detailed_monitoring": false,
+        "iam_instance_profile": null,
+        "image_id": "ami-0abcdef1234567890",
+        "imds_tokens": "required",
+        "instance_type": "t3.medium",
+        "key_name": null,
+        "security_groups": [
+          "sg-c4ad338c9448b25ef"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-db506fb9d4d7d7ab6"
+      },
+      "id": "i-a98fffadfe9e58bc0",
+      "managed_by": null,
+      "name": "jobs-0",
+      "observed": {
+        "launched_at": "2026-12-23T18:19:28Z",
+        "public_ip": null,
+        "state": "running",
+        "state_reason": null,
+        "volumes": [
+          "vol-f0c8cc693a2908dae"
+        ]
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "jobs-0",
+        "Owner": "platform"
+      },
+      "type": "ec2/instance",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-e2f20c825311df207",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "detailed_monitoring": false,
+        "iam_instance_profile": null,
+        "image_id": "ami-0abcdef1234567890",
+        "imds_tokens": "optional",
+        "instance_type": "t2.micro",
+        "key_name": null,
+        "security_groups": [],
+        "source_dest_check": true,
+        "subnet_id": "subnet-995f09b9635de64c9"
+      },
+      "id": "i-e2f20c825311df207",
+      "managed_by": null,
+      "name": "bastion-old",
+      "observed": {
+        "launched_at": "2025-11-18T18:19:23Z",
+        "public_ip": null,
+        "state": "stopped",
+        "state_reason": "User initiated (2026-05-27 18:19:23 UTC)",
+        "volumes": [
+          "vol-06586f4a1fdfe1efa"
+        ]
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Name": "bastion-old"
+      },
+      "type": "ec2/instance",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:launch-template/lt-13fb552fe60b0d421",
+      "config": {
+        "images": [
+          "ami-0abcdef1234567890"
+        ],
+        "instance_types": [
+          "t3.small"
+        ],
+        "security_groups": [
+          "sg-c4ad338c9448b25ef"
+        ]
+      },
+      "id": "lt-13fb552fe60b0d421",
+      "managed_by": null,
+      "name": "web",
+      "observed": {
+        "versions": [
+          1
+        ]
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/launch-template",
+      "unknown": [
+        "tags"
+      ]
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:natgateway/nat-a493a92d404f4caf3",
+      "config": {
+        "allocation_ids": [
+          "eipalloc-4396923065e3d5e44"
+        ],
+        "connectivity_type": "public",
+        "subnet_id": "subnet-d795745a57ba81630",
+        "vpc_id": "vpc-6717485369fe2ceed"
+      },
+      "id": "nat-a493a92d404f4caf3",
+      "managed_by": null,
+      "name": "main",
+      "observed": {
+        "created_at": "2026-12-23T18:19:28Z",
+        "state": "available"
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "main",
+        "Owner": "platform"
+      },
+      "type": "ec2/nat-gateway",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:network-interface/eni-1cc88da90ef33c409",
+      "config": {
+        "description": "Primary network interface",
+        "interface_type": "interface",
+        "security_groups": [
+          "sg-34d8827c2621a450b"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-995f09b9635de64c9"
+      },
+      "id": "eni-1cc88da90ef33c409",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-e2f20c825311df207"
+      },
+      "name": "",
+      "observed": {
+        "attached_to": "i-e2f20c825311df207",
+        "status": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/network-interface",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:network-interface/eni-1dfdd651dfab1e05a",
+      "config": {
+        "description": "Primary network interface",
+        "interface_type": "interface",
+        "security_groups": [
+          "sg-c4ad338c9448b25ef"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-db506fb9d4d7d7ab6"
+      },
+      "id": "eni-1dfdd651dfab1e05a",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-5fd3a11aff1a0288e"
+      },
+      "name": "",
+      "observed": {
+        "attached_to": "i-5fd3a11aff1a0288e",
+        "status": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/network-interface",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:network-interface/eni-7e5c8a8f382442ad5",
+      "config": {
+        "description": "Primary network interface",
+        "interface_type": "interface",
+        "security_groups": [
+          "sg-c4ad338c9448b25ef"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-db506fb9d4d7d7ab6"
+      },
+      "id": "eni-7e5c8a8f382442ad5",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-323dc1644f9ede8da"
+      },
+      "name": "",
+      "observed": {
+        "attached_to": "i-323dc1644f9ede8da",
+        "status": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/network-interface",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:network-interface/eni-816896218ac4eb4bd",
+      "config": {
+        "description": "Primary network interface",
+        "interface_type": "interface",
+        "security_groups": [
+          "sg-c4ad338c9448b25ef"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-db506fb9d4d7d7ab6"
+      },
+      "id": "eni-816896218ac4eb4bd",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-a2986c4485f3a5b6b"
+      },
+      "name": "",
+      "observed": {
+        "attached_to": "i-a2986c4485f3a5b6b",
+        "status": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/network-interface",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:network-interface/eni-dc85c07ab53992e11",
+      "config": {
+        "description": "Primary network interface",
+        "interface_type": "interface",
+        "security_groups": [
+          "sg-c4ad338c9448b25ef"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-db506fb9d4d7d7ab6"
+      },
+      "id": "eni-dc85c07ab53992e11",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-0ffc3ea570c12a4a5"
+      },
+      "name": "",
+      "observed": {
+        "attached_to": "i-0ffc3ea570c12a4a5",
+        "status": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/network-interface",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:network-interface/eni-eb54a0b3e124a9e79",
+      "config": {
+        "description": "Primary network interface",
+        "interface_type": "interface",
+        "security_groups": [
+          "sg-c4ad338c9448b25ef"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-db506fb9d4d7d7ab6"
+      },
+      "id": "eni-eb54a0b3e124a9e79",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-a98fffadfe9e58bc0"
+      },
+      "name": "",
+      "observed": {
+        "attached_to": "i-a98fffadfe9e58bc0",
+        "status": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/network-interface",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:network-interface/eni-ee146a3560a1ddcd8",
+      "config": {
+        "description": "",
+        "interface_type": "nat_gateway",
+        "security_groups": [
+          "sg-9da45d723f03665d0"
+        ],
+        "source_dest_check": true,
+        "subnet_id": "subnet-d795745a57ba81630"
+      },
+      "id": "eni-ee146a3560a1ddcd8",
+      "managed_by": {
+        "kind": "aws-service",
+        "name": "nat_gateway"
+      },
+      "name": "",
+      "observed": {
+        "attached_to": null,
+        "status": "available"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/network-interface",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:route-table/rtb-0b5c8e99c21f01983",
+      "config": {
+        "main": false,
+        "routes": [
+          {
+            "destination": "0.0.0.0/0",
+            "target": "nat-a493a92d404f4caf3"
+          },
+          {
+            "destination": "10.20.0.0/16",
+            "target": "local"
+          }
+        ],
+        "subnets": [],
+        "vpc_id": "vpc-6717485369fe2ceed"
+      },
+      "id": "rtb-0b5c8e99c21f01983",
+      "managed_by": null,
+      "name": "private",
+      "observed": {},
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "private",
+        "Owner": "platform"
+      },
+      "type": "ec2/route-table",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:route-table/rtb-18c3f51d34091926f",
+      "config": {
+        "main": true,
+        "routes": [
+          {
+            "destination": "10.20.0.0/16",
+            "target": "local"
+          }
+        ],
+        "subnets": [],
+        "vpc_id": "vpc-6717485369fe2ceed"
+      },
+      "id": "rtb-18c3f51d34091926f",
+      "managed_by": {
+        "kind": "aws-default",
+        "name": ""
+      },
+      "name": "",
+      "observed": {},
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/route-table",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:route-table/rtb-6c99a5530e35d4d58",
+      "config": {
+        "main": false,
+        "routes": [
+          {
+            "destination": "0.0.0.0/0",
+            "target": "igw-5ec9be43e69e14985"
+          },
+          {
+            "destination": "10.20.0.0/16",
+            "target": "local"
+          }
+        ],
+        "subnets": [],
+        "vpc_id": "vpc-6717485369fe2ceed"
+      },
+      "id": "rtb-6c99a5530e35d4d58",
+      "managed_by": null,
+      "name": "public",
+      "observed": {},
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "public",
+        "Owner": "platform"
+      },
+      "type": "ec2/route-table",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:route-table/rtb-bc0d0fcf6f296ad15",
+      "config": {
+        "main": true,
+        "routes": [
+          {
+            "destination": "172.31.0.0/16",
+            "target": "local"
+          }
+        ],
+        "subnets": [],
+        "vpc_id": "vpc-75afe05b0b18bdd19"
+      },
+      "id": "rtb-bc0d0fcf6f296ad15",
+      "managed_by": {
+        "kind": "aws-default",
+        "name": ""
+      },
+      "name": "",
+      "observed": {},
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/route-table",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-west-2:123456789012:route-table/rtb-142cd8e86b667f5eb",
+      "config": {
+        "main": true,
+        "routes": [
+          {
+            "destination": "172.31.0.0/16",
+            "target": "local"
+          }
+        ],
+        "subnets": [],
+        "vpc_id": "vpc-0821111665904374c"
+      },
+      "id": "rtb-142cd8e86b667f5eb",
+      "managed_by": {
+        "kind": "aws-default",
+        "name": ""
+      },
+      "name": "",
+      "observed": {},
+      "region": "us-west-2",
+      "tags": {},
+      "type": "ec2/route-table",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:security-group/sg-05d0ec364412cd01e",
+      "config": {
+        "description": "launch-wizard-3 created by the console",
+        "egress": [
+          {
+            "description": "",
+            "from_port": null,
+            "protocol": "-1",
+            "source": "0.0.0.0/0",
+            "to_port": null
+          }
+        ],
+        "ingress": [],
+        "name": "launch-wizard-3",
+        "vpc_id": "vpc-75afe05b0b18bdd19"
+      },
+      "id": "sg-05d0ec364412cd01e",
+      "managed_by": null,
+      "name": "launch-wizard-3",
+      "observed": {},
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/security-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:security-group/sg-34d8827c2621a450b",
+      "config": {
+        "description": "default VPC security group",
+        "egress": [
+          {
+            "description": "",
+            "from_port": null,
+            "protocol": "-1",
+            "source": "0.0.0.0/0",
+            "to_port": null
+          }
+        ],
+        "ingress": [],
+        "name": "default",
+        "vpc_id": "vpc-75afe05b0b18bdd19"
+      },
+      "id": "sg-34d8827c2621a450b",
+      "managed_by": {
+        "kind": "aws-default",
+        "name": ""
+      },
+      "name": "default",
+      "observed": {},
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/security-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:security-group/sg-9da45d723f03665d0",
+      "config": {
+        "description": "default VPC security group",
+        "egress": [
+          {
+            "description": "",
+            "from_port": null,
+            "protocol": "-1",
+            "source": "0.0.0.0/0",
+            "to_port": null
+          }
+        ],
+        "ingress": [],
+        "name": "default",
+        "vpc_id": "vpc-6717485369fe2ceed"
+      },
+      "id": "sg-9da45d723f03665d0",
+      "managed_by": {
+        "kind": "aws-default",
+        "name": ""
+      },
+      "name": "default",
+      "observed": {},
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/security-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:security-group/sg-c4ad338c9448b25ef",
+      "config": {
+        "description": "Application instances",
+        "egress": [
+          {
+            "description": "",
+            "from_port": null,
+            "protocol": "-1",
+            "source": "0.0.0.0/0",
+            "to_port": null
+          }
+        ],
+        "ingress": [
+          {
+            "description": "",
+            "from_port": 8080,
+            "protocol": "tcp",
+            "source": "sg-d87f47829532215fe",
+            "to_port": 8080
+          }
+        ],
+        "name": "app",
+        "vpc_id": "vpc-6717485369fe2ceed"
+      },
+      "id": "sg-c4ad338c9448b25ef",
+      "managed_by": null,
+      "name": "app",
+      "observed": {},
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Owner": "platform"
+      },
+      "type": "ec2/security-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:security-group/sg-d87f47829532215fe",
+      "config": {
+        "description": "Public load balancer",
+        "egress": [
+          {
+            "description": "",
+            "from_port": null,
+            "protocol": "-1",
+            "source": "0.0.0.0/0",
+            "to_port": null
+          }
+        ],
+        "ingress": [
+          {
+            "description": "HTTPS",
+            "from_port": 443,
+            "protocol": "tcp",
+            "source": "0.0.0.0/0",
+            "to_port": 443
+          },
+          {
+            "description": "HTTPS",
+            "from_port": 443,
+            "protocol": "tcp",
+            "source": "::/0",
+            "to_port": 443
+          }
+        ],
+        "name": "web",
+        "vpc_id": "vpc-6717485369fe2ceed"
+      },
+      "id": "sg-d87f47829532215fe",
+      "managed_by": null,
+      "name": "web",
+      "observed": {},
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Owner": "platform"
+      },
+      "type": "ec2/security-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:security-group/sg-eadc7c84e62321ab9",
+      "config": {
+        "description": "PostgreSQL",
+        "egress": [],
+        "ingress": [
+          {
+            "description": "",
+            "from_port": 5432,
+            "protocol": "tcp",
+            "source": "sg-c4ad338c9448b25ef",
+            "to_port": 5432
+          },
+          {
+            "description": "",
+            "from_port": 5432,
+            "protocol": "tcp",
+            "source": "sg-eadc7c84e62321ab9",
+            "to_port": 5432
+          }
+        ],
+        "name": "database",
+        "vpc_id": "vpc-6717485369fe2ceed"
+      },
+      "id": "sg-eadc7c84e62321ab9",
+      "managed_by": null,
+      "name": "database",
+      "observed": {},
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Owner": "platform"
+      },
+      "type": "ec2/security-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-west-2:123456789012:security-group/sg-c0e6e38bc2e3869c2",
+      "config": {
+        "description": "default VPC security group",
+        "egress": [
+          {
+            "description": "",
+            "from_port": null,
+            "protocol": "-1",
+            "source": "0.0.0.0/0",
+            "to_port": null
+          }
+        ],
+        "ingress": [],
+        "name": "default",
+        "vpc_id": "vpc-0821111665904374c"
+      },
+      "id": "sg-c0e6e38bc2e3869c2",
+      "managed_by": {
+        "kind": "aws-default",
+        "name": ""
+      },
+      "name": "default",
+      "observed": {},
+      "region": "us-west-2",
+      "tags": {},
+      "type": "ec2/security-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:snapshot/snap-d42327149c4603de1",
+      "config": {
+        "description": "Created by CreateImage(i-e2f20c825311df207) for ami-f03a3f255e8956e06",
+        "encrypted": false,
+        "volume_id": "vol-3ec91bff8c2d8fd85",
+        "volume_size_gib": 15
+      },
+      "id": "snap-d42327149c4603de1",
+      "managed_by": null,
+      "name": "",
+      "observed": {
+        "created_at": "2025-11-18T18:19:23Z",
+        "state": "completed"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/snapshot",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:snapshot/snap-f1c50a05efb34e358",
+      "config": {
+        "description": "before migration",
+        "encrypted": false,
+        "volume_id": "vol-93a819dc8b7ac5fb2",
+        "volume_size_gib": 200
+      },
+      "id": "snap-f1c50a05efb34e358",
+      "managed_by": null,
+      "name": "",
+      "observed": {
+        "created_at": "2026-05-27T18:19:23Z",
+        "state": "completed"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/snapshot",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:volume/vol-06586f4a1fdfe1efa",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "encrypted": false,
+        "iops": null,
+        "kms_key_id": null,
+        "size_gib": 8,
+        "snapshot_id": null,
+        "throughput": null,
+        "volume_type": "gp2"
+      },
+      "id": "vol-06586f4a1fdfe1efa",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-e2f20c825311df207"
+      },
+      "name": "",
+      "observed": {
+        "attached_to": [
+          "i-e2f20c825311df207"
+        ],
+        "created_at": "2025-11-18T18:19:23Z",
+        "state": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/volume",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:volume/vol-3592c7e5df2fa6c4d",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "encrypted": true,
+        "iops": 3000,
+        "kms_key_id": "arn:aws:kms:us-east-1:123456789012:key/f57f4c36-27aa-4816-9f19-c5945f7f3aec",
+        "size_gib": 50,
+        "snapshot_id": null,
+        "throughput": null,
+        "volume_type": "gp3"
+      },
+      "id": "vol-3592c7e5df2fa6c4d",
+      "managed_by": null,
+      "name": "uploads",
+      "observed": {
+        "attached_to": [
+          "i-323dc1644f9ede8da"
+        ],
+        "created_at": "2026-12-23T18:19:28Z",
+        "state": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "uploads",
+        "Owner": "platform"
+      },
+      "type": "ec2/volume",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:volume/vol-62a07c37dd3dbbd0a",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "encrypted": false,
+        "iops": null,
+        "kms_key_id": null,
+        "size_gib": 8,
+        "snapshot_id": null,
+        "throughput": null,
+        "volume_type": "gp2"
+      },
+      "id": "vol-62a07c37dd3dbbd0a",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-5fd3a11aff1a0288e"
+      },
+      "name": "",
+      "observed": {
+        "attached_to": [
+          "i-5fd3a11aff1a0288e"
+        ],
+        "created_at": "2026-12-23T18:19:33Z",
+        "state": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/volume",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:volume/vol-83c039349161cfa19",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "encrypted": false,
+        "iops": null,
+        "kms_key_id": null,
+        "size_gib": 8,
+        "snapshot_id": null,
+        "throughput": null,
+        "volume_type": "gp2"
+      },
+      "id": "vol-83c039349161cfa19",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-a2986c4485f3a5b6b"
+      },
+      "name": "",
+      "observed": {
+        "attached_to": [
+          "i-a2986c4485f3a5b6b"
+        ],
+        "created_at": "2026-12-23T18:19:33Z",
+        "state": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/volume",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:volume/vol-93a819dc8b7ac5fb2",
+      "config": {
+        "availability_zone": "us-east-1b",
+        "encrypted": false,
+        "iops": 3000,
+        "kms_key_id": null,
+        "size_gib": 200,
+        "snapshot_id": null,
+        "throughput": null,
+        "volume_type": "gp3"
+      },
+      "id": "vol-93a819dc8b7ac5fb2",
+      "managed_by": null,
+      "name": "",
+      "observed": {
+        "attached_to": [],
+        "created_at": "2026-05-27T18:19:23Z",
+        "state": "available"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "ec2/volume",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:volume/vol-94bc0e05ff7123c7f",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "encrypted": false,
+        "iops": null,
+        "kms_key_id": null,
+        "size_gib": 8,
+        "snapshot_id": null,
+        "throughput": null,
+        "volume_type": "gp2"
+      },
+      "id": "vol-94bc0e05ff7123c7f",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-323dc1644f9ede8da"
+      },
+      "name": "api-0",
+      "observed": {
+        "attached_to": [
+          "i-323dc1644f9ede8da"
+        ],
+        "created_at": "2026-12-23T18:19:28Z",
+        "state": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "api-0",
+        "Owner": "platform"
+      },
+      "type": "ec2/volume",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:volume/vol-f0c8cc693a2908dae",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "encrypted": false,
+        "iops": null,
+        "kms_key_id": null,
+        "size_gib": 8,
+        "snapshot_id": null,
+        "throughput": null,
+        "volume_type": "gp2"
+      },
+      "id": "vol-f0c8cc693a2908dae",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-a98fffadfe9e58bc0"
+      },
+      "name": "jobs-0",
+      "observed": {
+        "attached_to": [
+          "i-a98fffadfe9e58bc0"
+        ],
+        "created_at": "2026-12-23T18:19:28Z",
+        "state": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "jobs-0",
+        "Owner": "platform"
+      },
+      "type": "ec2/volume",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-east-1:123456789012:volume/vol-fe4075d348cb80109",
+      "config": {
+        "availability_zone": "us-east-1a",
+        "encrypted": false,
+        "iops": null,
+        "kms_key_id": null,
+        "size_gib": 8,
+        "snapshot_id": null,
+        "throughput": null,
+        "volume_type": "gp2"
+      },
+      "id": "vol-fe4075d348cb80109",
+      "managed_by": {
+        "kind": "instance",
+        "name": "i-0ffc3ea570c12a4a5"
+      },
+      "name": "api-1",
+      "observed": {
+        "attached_to": [
+          "i-0ffc3ea570c12a4a5"
+        ],
+        "created_at": "2026-12-23T18:19:28Z",
+        "state": "in-use"
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Name": "api-1",
+        "Owner": "platform"
+      },
+      "type": "ec2/volume",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:ec2:us-west-2:123456789012:volume/vol-9fce1405536a69331",
+      "config": {
+        "availability_zone": "us-west-2a",
+        "encrypted": false,
+        "iops": null,
+        "kms_key_id": null,
+        "size_gib": 40,
+        "snapshot_id": null,
+        "throughput": null,
+        "volume_type": "gp2"
+      },
+      "id": "vol-9fce1405536a69331",
+      "managed_by": null,
+      "name": "",
+      "observed": {
+        "attached_to": [],
+        "created_at": "2026-05-27T18:19:23Z",
+        "state": "available"
+      },
+      "region": "us-west-2",
+      "tags": {},
+      "type": "ec2/volume",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/staging/7ab411587f0c781d",
+      "config": {
+        "ip_address_type": "ipv4",
+        "kind": "application",
+        "listeners": [
+          {
+            "default_actions": [
+              "forward"
+            ],
+            "port": 80,
+            "protocol": "HTTP",
+            "ssl_policy": "ELBSecurityPolicy-2016-08"
+          }
+        ],
+        "name": "staging",
+        "scheme": "internet-facing",
+        "security_groups": [],
+        "subnets": [
+          "subnet-995f09b9635de64c9",
+          "subnet-e5e72600d4ddf55b4"
+        ],
+        "vpc_id": "vpc-75afe05b0b18bdd19"
+      },
+      "id": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/staging/7ab411587f0c781d",
+      "managed_by": null,
+      "name": "staging",
+      "observed": {
+        "created_at": "2026-09-19T18:19:23Z",
+        "state": "active"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "elb/load-balancer",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/web/26879b67824ed679",
+      "config": {
+        "ip_address_type": "ipv4",
+        "kind": "application",
+        "listeners": [
+          {
+            "default_actions": [
+              "forward"
+            ],
+            "port": 80,
+            "protocol": "HTTP",
+            "ssl_policy": "ELBSecurityPolicy-2016-08"
+          }
+        ],
+        "name": "web",
+        "scheme": "internet-facing",
+        "security_groups": [
+          "sg-d87f47829532215fe"
+        ],
+        "subnets": [
+          "subnet-b5ba4c2639170ef7f",
+          "subnet-d795745a57ba81630"
+        ],
+        "vpc_id": "vpc-6717485369fe2ceed"
+      },
+      "id": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/web/26879b67824ed679",
+      "managed_by": null,
+      "name": "web",
+      "observed": {
+        "created_at": "2026-12-23T18:19:28Z",
+        "state": "active"
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Owner": "platform"
+      },
+      "type": "elb/load-balancer",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/api/f836322fbf3156ff",
+      "config": {
+        "health_check_path": "/healthz",
+        "health_check_protocol": "HTTP",
+        "name": "api",
+        "port": 8080,
+        "protocol": "HTTP",
+        "target_type": "instance",
+        "vpc_id": "vpc-6717485369fe2ceed"
+      },
+      "id": "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/api/f836322fbf3156ff",
+      "managed_by": null,
+      "name": "api",
+      "observed": {
+        "load_balancers": [
+          "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/web/26879b67824ed679"
+        ],
+        "targets": {
+          "healthy": 2,
+          "registered": 2
+        }
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Owner": "platform"
+      },
+      "type": "elb/target-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/staging/089668eaef21bb37",
+      "config": {
+        "health_check_path": "/",
+        "health_check_protocol": "HTTP",
+        "name": "staging",
+        "port": 80,
+        "protocol": "HTTP",
+        "target_type": "instance",
+        "vpc_id": "vpc-75afe05b0b18bdd19"
+      },
+      "id": "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/staging/089668eaef21bb37",
+      "managed_by": null,
+      "name": "staging",
+      "observed": {
+        "load_balancers": [
+          "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/staging/7ab411587f0c781d"
+        ],
+        "targets": {
+          "healthy": 0,
+          "registered": 0
+        }
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "elb/target-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:lambda:us-east-1:123456789012:function:resize",
+      "config": {
+        "architectures": [
+          "x86_64"
+        ],
+        "code_sha256": "HSnyb7Ceo0h9fOmnYPS0MczOve8fFsh0rQA8Li23UpM=",
+        "environment_names": [
+          "API_KEY",
+          "BUCKET"
+        ],
+        "handler": "app.handler",
+        "layers": [],
+        "memory_mib": 512,
+        "package_type": "Zip",
+        "role": "resize",
+        "runtime": "python3.13",
+        "security_groups": [],
+        "subnets": [],
+        "timeout_seconds": 30
+      },
+      "id": "resize",
+      "managed_by": null,
+      "name": "resize",
+      "observed": {
+        "log_group": "/aws/lambda/resize",
+        "modified_at": "2026-12-23T18:19:28Z"
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Owner": "platform"
+      },
+      "type": "lambda/function",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/resize",
+      "config": {
+        "kms_key_id": null,
+        "log_group_class": "STANDARD",
+        "retention_days": 30
+      },
+      "id": "/aws/lambda/resize",
+      "managed_by": null,
+      "name": "/aws/lambda/resize",
+      "observed": {
+        "created_at": "2026-12-23T18:19:28Z",
+        "stored_bytes": 0
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Owner": "platform"
+      },
+      "type": "logs/log-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/thumbnail-v1",
+      "config": {
+        "kms_key_id": null,
+        "log_group_class": "STANDARD",
+        "retention_days": null
+      },
+      "id": "/aws/lambda/thumbnail-v1",
+      "managed_by": null,
+      "name": "/aws/lambda/thumbnail-v1",
+      "observed": {
+        "created_at": "2026-09-19T18:19:23Z",
+        "stored_bytes": 0
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "logs/log-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:logs:us-east-1:123456789012:log-group:app/requests",
+      "config": {
+        "kms_key_id": null,
+        "log_group_class": "STANDARD",
+        "retention_days": null
+      },
+      "id": "app/requests",
+      "managed_by": null,
+      "name": "app/requests",
+      "observed": {
+        "created_at": "2026-12-23T18:19:28Z",
+        "stored_bytes": 0
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Owner": "platform"
+      },
+      "type": "logs/log-group",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:rds:us-east-1:123456789012:db:main",
+      "config": {
+        "allocated_storage_gib": 50,
+        "backup_retention_days": 14,
+        "cluster": null,
+        "deletion_protection": true,
+        "engine": "postgres",
+        "engine_version": "16.4",
+        "instance_class": "db.t4g.medium",
+        "max_allocated_storage_gib": null,
+        "multi_az": false,
+        "publicly_accessible": false,
+        "security_groups": [
+          "sg-eadc7c84e62321ab9"
+        ],
+        "storage_encrypted": true,
+        "storage_type": "gp3",
+        "subnet_group": "main"
+      },
+      "id": "main",
+      "managed_by": null,
+      "name": "main",
+      "observed": {
+        "created_at": "2026-12-23T18:19:28Z",
+        "state": "available"
+      },
+      "region": "us-east-1",
+      "tags": {
+        "Environment": "prod",
+        "Owner": "platform"
+      },
+      "type": "rds/db-instance",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:s3:::demo-example-assets",
+      "config": {
+        "encryption": {
+          "algorithm": "AES256",
+          "kms_key_id": null
+        },
+        "public_access_block": [
+          "block_public_acls",
+          "block_public_policy",
+          "ignore_public_acls",
+          "restrict_public_buckets"
+        ],
+        "versioning": "Enabled"
+      },
+      "id": "demo-example-assets",
+      "managed_by": null,
+      "name": "demo-example-assets",
+      "observed": {
+        "created_at": "2026-12-23T18:19:28Z"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "s3/bucket",
+      "unknown": []
+    },
+    {
+      "arn": "arn:aws:s3:::demo-example-exports",
+      "config": {
+        "encryption": {
+          "algorithm": "AES256",
+          "kms_key_id": null
+        },
+        "public_access_block": [
+          "block_public_acls",
+          "block_public_policy",
+          "ignore_public_acls",
+          "restrict_public_buckets"
+        ],
+        "versioning": "Enabled"
+      },
+      "id": "demo-example-exports",
+      "managed_by": null,
+      "name": "demo-example-exports",
+      "observed": {
+        "created_at": "2026-12-23T18:19:28Z"
+      },
+      "region": "us-east-1",
+      "tags": {},
+      "type": "s3/bucket",
+      "unknown": []
+    }
+  ],
+  "schema_version": 1,
+  "tool_version": "0.1.0",
+  "types": [
+    "ec2/elastic-ip",
+    "ec2/image",
+    "ec2/instance",
+    "ec2/launch-template",
+    "ec2/nat-gateway",
+    "ec2/network-interface",
+    "ec2/route-table",
+    "ec2/security-group",
+    "ec2/snapshot",
+    "ec2/volume",
+    "elb/classic-load-balancer",
+    "elb/load-balancer",
+    "elb/target-group",
+    "lambda/function",
+    "logs/log-group",
+    "rds/db-instance",
+    "s3/bucket"
+  ]
+}
