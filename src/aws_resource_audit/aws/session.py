@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import Executor
 from dataclasses import dataclass, field
 from typing import Any
@@ -35,6 +35,7 @@ _REASONS = {
     # A region that is not enabled rejects credentials that work everywhere else.
     "region-not-enabled": {
         "AuthFailure",
+        "InvalidAccessKeyId",
         "InvalidClientTokenId",
         "OptInRequired",
         "UnrecognizedClientException",
@@ -131,13 +132,21 @@ class Identity:
     partition: str
 
 
-def identify(clients: Clients, region: str) -> Identity:
-    """Confirm the credentials work before starting. Failing here means nothing can be read."""
-    try:
-        caller = clients.get("sts", region).get_caller_identity()
-    except AwsError as error:
-        raise AccessError(f"cannot authenticate to AWS: {_message(error)}") from error
-    return Identity(account_id=caller["Account"], partition=caller["Arn"].split(":")[1])
+def identify(clients: Clients, regions: Iterable[str]) -> tuple[Identity, str]:
+    """Confirm that the credentials work, and in which region.
+
+    A refusal from one region says little, because the region may not be enabled. A refusal from
+    all of them means nothing can be read.
+    """
+    refusals: dict[str, str] = {}
+    for region in regions:
+        try:
+            caller = clients.get("sts", region).get_caller_identity()
+        except AwsError as error:
+            refusals.setdefault(error_code(error), _message(error))
+        else:
+            return Identity(caller["Account"], caller["Arn"].split(":")[1]), region
+    raise AccessError(f"cannot authenticate to AWS: {'; '.join(refusals.values())}")
 
 
 def make_clients(profile: str | None, max_attempts: int, connections: int) -> Clients:

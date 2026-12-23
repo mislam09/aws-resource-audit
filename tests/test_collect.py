@@ -32,7 +32,10 @@ def coverage(snapshot: Snapshot, type_: str, region: str) -> Any:
 
 
 class FaultyClients(Clients):
-    """Answers chosen operations with an AWS error, at the HTTP layer, so retries really run."""
+    """Answers chosen operations with an AWS error, at the HTTP layer, so retries really run.
+
+    The operation "*" stands for every operation of every service in that region.
+    """
 
     def __init__(self, faults: dict[tuple[str, str], Callable[[int], tuple[int, str] | None]]):
         super().__init__(max_attempts=3)
@@ -45,13 +48,13 @@ class FaultyClients(Clients):
             if where == region:
                 event = f"before-send.{client.meta.service_model.service_id.hyphenize()}"
                 client.meta.events.register_first(
-                    f"{event}.{operation}",
-                    self._handler(operation, region, fault),
+                    event if operation == "*" else f"{event}.{operation}",
+                    self._handler(operation, region, fault, client.meta.service_model.protocol),
                     unique_id=f"fault-{operation}-{region}",
                 )
         return client
 
-    def _handler(self, operation: str, region: str, fault: Any) -> Any:
+    def _handler(self, operation: str, region: str, fault: Any, protocol: str) -> Any:
         def respond(request: Any, **_: Any) -> AWSResponse | None:
             key = (operation, region)
             self.calls[key] = self.calls.get(key, 0) + 1
@@ -60,20 +63,12 @@ class FaultyClients(Clients):
                 return None
             status, code = answer
             message = f"{code} for test (RequestId: 1b2c-{self.calls[key]})"
-            if request.url.startswith("https://ec2."):
-                body = (
-                    f"<Response><Errors><Error><Code>{code}</Code><Message>{message}</Message>"
-                    "</Error></Errors><RequestID>x</RequestID></Response>"
-                )
-            elif "s3" in request.url:
-                body = f"<Error><Code>{code}</Code><Message>{message}</Message></Error>"
-            elif "sts" in request.url:
-                body = (
-                    f"<ErrorResponse><Error><Code>{code}</Code><Message>{message}</Message>"
-                    "</Error></ErrorResponse>"
-                )
-            else:
-                body = json.dumps({"__type": code, "message": message})
+            error = f"<Error><Code>{code}</Code><Message>{message}</Message></Error>"
+            body = {
+                "ec2": f"<Response><Errors>{error}</Errors><RequestID>x</RequestID></Response>",
+                "query": f"<ErrorResponse>{error}</ErrorResponse>",
+                "rest-xml": error,
+            }.get(protocol, json.dumps({"__type": code, "message": message}))
             response = AWSResponse(request.url, status, {"x-amzn-errortype": code}, None)
             response._content = body.encode()
             return response
@@ -123,6 +118,45 @@ def test_a_denied_region_is_a_gap_and_the_other_region_is_complete(aws):
     assert coverage(snapshot, "ec2/volume", EAST).status is Status.COMPLETE
     assert coverage(snapshot, "ec2/instance", WEST).status is Status.COMPLETE
     assert clients.calls["DescribeVolumes", WEST] == 1, "a denial is final and is not retried"
+
+
+DISABLED = "ap-east-1"
+
+
+@pytest.mark.parametrize("regions", [[DISABLED, EAST], [EAST, DISABLED]])
+def test_a_region_that_is_not_enabled_costs_only_itself(aws, regions):
+    """Such a region rejects credentials that work everywhere else, whichever is named first."""
+    seed_everything()
+    # S3 has its own name for the same refusal.
+    clients = FaultyClients(
+        {
+            ("*", DISABLED): always(403, "InvalidClientTokenId"),
+            ("ListBuckets", DISABLED): always(403, "InvalidAccessKeyId"),
+        }
+    )
+    snapshot = collect(clients, regions)
+
+    assert {r.type for r in snapshot.resources if r.region == EAST} == set(RESOURCE_TYPES)
+    assert {(c.region, c.status, c.gaps[0].reason) for c in snapshot.gaps} == {
+        (DISABLED, Status.FAILED, "region-not-enabled")
+    }
+
+
+@pytest.mark.parametrize("code", ["InvalidAccessKeyId", "ServiceUnavailable"])
+def test_buckets_are_listed_from_another_region_when_the_first_cannot(aws, code):
+    boto3.client("s3").create_bucket(Bucket="assets")
+    clients = FaultyClients({("ListBuckets", EAST): always(503, code)})
+    snapshot = collect(clients, [EAST, WEST], types=["s3/bucket"])
+    assert [b.id for b in snapshot.resources] == ["assets"]
+    assert snapshot.gaps == []
+
+
+def test_a_denied_bucket_list_is_not_asked_for_again_elsewhere(aws):
+    denied = always(403, "AccessDenied")
+    clients = FaultyClients({("ListBuckets", EAST): denied, ("ListBuckets", WEST): denied})
+    snapshot = collect(clients, [EAST, WEST], types=["s3/bucket"])
+    assert coverage(snapshot, "s3/bucket", "global").gaps[0].reason == "access-denied"
+    assert clients.calls == {("ListBuckets", EAST): 1}
 
 
 def test_throttling_is_retried_and_then_succeeds(aws):
@@ -286,9 +320,10 @@ def test_terminated_instances_are_not_inventory(aws):
 
 
 def test_rejected_credentials_stop_the_audit(aws):
-    clients = FaultyClients({("GetCallerIdentity", EAST): always(403, "InvalidClientTokenId")})
+    rejected = always(403, "InvalidClientTokenId")
+    faults = {("GetCallerIdentity", EAST): rejected, ("GetCallerIdentity", WEST): rejected}
     with pytest.raises(AccessError, match="cannot authenticate"):
-        collect(clients, [EAST])
+        collect(FaultyClients(faults), [EAST, WEST])
 
 
 def test_gap_message_drops_the_parts_that_change_between_runs():
@@ -331,5 +366,6 @@ def _function(name: str) -> dict[str, Any]:
 
 def collect_without_sts(clients: Clients, monkeypatch: Any, *types: str) -> Snapshot:
     """For tests that replace the client's transport, which would also swallow the STS call."""
-    monkeypatch.setattr(collect_module, "identify", lambda *_: Identity("123456789012", "aws"))
+    identity = Identity("123456789012", "aws")
+    monkeypatch.setattr(collect_module, "identify", lambda *_: (identity, EAST))
     return collect(clients, [EAST], types=types)

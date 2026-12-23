@@ -7,7 +7,7 @@ anything from a resource being absent.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -17,7 +17,6 @@ from aws_resource_audit.aws import ec2, elb, services
 from aws_resource_audit.aws.session import (
     AwsError,
     Clients,
-    Identity,
     Scope,
     enabled_regions,
     gap_from,
@@ -54,7 +53,7 @@ COLLECTORS = (
     Collector("rds/db-instance", services.db_instances),
     Collector("lambda/function", services.functions),
     Collector("logs/log-group", services.log_groups),
-    # One call lists every bucket in the account, whatever its region.
+    # One call lists every bucket in the account, whatever its region and whichever is asked.
     Collector("s3/bucket", services.buckets, is_global=True),
 )
 RESOURCE_TYPES = tuple(sorted(c.type for c in COLLECTORS))
@@ -91,6 +90,20 @@ def _collect_one(collector: Collector, scope: Scope) -> tuple[Coverage, list[Res
     return Coverage(collector.type, region, status, gaps), resources
 
 
+def _collect_global(
+    collector: Collector, scopes: Iterable[Scope]
+) -> tuple[Coverage, list[Resource]]:
+    """Ask one region after another until one answers. A denial is the same in all of them."""
+    failure: tuple[Coverage, list[Resource]] | None = None
+    for scope in scopes:
+        entry, found = _collect_one(collector, scope)
+        if entry.status is not Status.FAILED or entry.gaps[0].reason == "access-denied":
+            return entry, found
+        failure = failure or (entry, found)
+    assert failure is not None, "there is always at least one region"
+    return failure
+
+
 def collect(
     clients: Clients,
     regions: Sequence[str],
@@ -98,10 +111,11 @@ def collect(
     concurrency: int = 8,
     progress: Callable[[str], None] = lambda _: None,
 ) -> Snapshot:
+    every_region = ALL_REGIONS in regions
     # Outside the standard partition, such as in GovCloud, us-east-1 rejects the credentials.
-    home = clients.default_region or _HOME_REGION if ALL_REGIONS in regions else regions[0]
-    identity: Identity = identify(clients, home)
-    names = enabled_regions(clients, home) if ALL_REGIONS in regions else sorted(set(regions))
+    candidates = (clients.default_region or _HOME_REGION, _HOME_REGION) if every_region else regions
+    identity, home = identify(clients, dict.fromkeys(candidates))
+    names = enabled_regions(clients, home) if every_region else sorted(set(regions))
     captured_at = datetime.now(UTC).replace(microsecond=0)
     selected = [c for c in COLLECTORS if c.type in types]
 
@@ -113,13 +127,18 @@ def collect(
         ThreadPoolExecutor(concurrency, "collect") as pool,
         ThreadPoolExecutor(concurrency, "detail") as details,
     ):
-        futures = [
-            pool.submit(
-                _collect_one, collector, Scope(clients, identity, region, tuple(names), details)
-            )
-            for collector in selected
-            for region in (names[:1] if collector.is_global else names)
-        ]
+
+        def scope(region: str) -> Scope:
+            return Scope(clients, identity, region, tuple(names), details)
+
+        futures = []
+        for collector in selected:
+            if collector.is_global:
+                # The home region is known to accept the credentials, so it is asked first.
+                order = sorted(names, key=lambda name: name != home)
+                futures.append(pool.submit(_collect_global, collector, map(scope, order)))
+            else:
+                futures += [pool.submit(_collect_one, collector, scope(name)) for name in names]
         for done, future in enumerate(futures, 1):
             entry, found = future.result()
             coverage.append(entry)
