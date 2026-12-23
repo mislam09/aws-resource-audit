@@ -341,6 +341,9 @@ _COPY_PREFIX = "[Copied snap-"
 _NO_SOURCE_VOLUME = "vol-ffffffff"
 
 
+_SNAPSHOT_RULES = "snapshot-old, snapshot-orphaned"
+
+
 def _image_of(snapshot: Resource) -> str | None:
     """The image EC2 made this snapshot for. A copy that somebody made is not for the image."""
     found = _MADE_FOR_IMAGE.match(snapshot.config["description"])
@@ -350,18 +353,29 @@ def _image_of(snapshot: Resource) -> str | None:
 
 
 def leftover_snapshots(region: Region) -> Iterator[Finding | NotEvaluated]:
+    if any("snapshots" in t.unknown for t in region.all("ec2/launch-template")):
+        yield NotEvaluated(
+            _SNAPSHOT_RULES,
+            region.name,
+            "an older version took this snapshot, and did not record what launch templates need",
+        )
+        return
     images = {i.id for i in region.snapshot.of_type("ec2/image")}
     unread = [
         name
         for name in region.snapshot.regions
         if region.snapshot.status_of("ec2/image", name) is not Status.COMPLETE
     ]
-    backing = {s for i in region.all("ec2/image") for s in i.config["snapshots"]}
+    backing = {
+        s
+        for user in region.all("ec2/image", "ec2/launch-template")
+        for s in user.config["snapshots"]
+    }
     volumes = {v.id for v in region.all("ec2/volume")}
 
     for snapshot in region.all("ec2/snapshot"):
         manager = snapshot.managed_by
-        # A snapshot behind an image cannot be deleted, and policies expire their own.
+        # Images and launch templates fail without theirs, and policies expire their own.
         if snapshot.id in backing or (manager and manager.ephemeral):
             continue
         image = _image_of(snapshot)
@@ -448,7 +462,11 @@ def _old_snapshot(
         confidence,
         snapshot,
         "Snapshot is older than the retention limit",
-        [*evidence, "No image uses it, and no backup policy manages it", _size_limit(snapshot)],
+        [
+            *evidence,
+            "No image or launch template uses it, and no backup policy manages it",
+            _size_limit(snapshot),
+        ],
         next_step,
         cost_of=[snapshot],
     )
@@ -603,10 +621,10 @@ RULES = (
         needs=("ec2/route-table",),
     ),
     Rule(
-        "snapshot-old, snapshot-orphaned",
+        _SNAPSHOT_RULES,
         ("ec2/snapshot",),
         leftover_snapshots,
-        needs=("ec2/image", "ec2/volume"),
+        needs=("ec2/image", "ec2/launch-template", "ec2/volume"),
     ),
     Rule(
         "load-balancer-idle",

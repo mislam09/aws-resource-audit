@@ -15,6 +15,10 @@ from aws_resource_audit.normalise import timestamp
 
 SCHEMA_VERSION = 1
 
+# Settings added since version 0.1.0. A file without one does not say what it was, which is not
+# the same as saying that it was empty.
+_ADDED_SETTINGS = {"ec2/launch-template": ("snapshots",)}
+
 
 def _resource_json(resource: Resource) -> dict[str, Any]:
     body = asdict(resource)
@@ -73,11 +77,13 @@ def loads(text: str, source: str = "snapshot") -> Snapshot:
 
 def _resource(body: dict[str, Any]) -> Resource:
     manager = body["managed_by"]
+    added = _ADDED_SETTINGS.get(body["type"], ())
+    unrecorded = [name for name in added if name not in body["config"]]
     return Resource(
         **{
             **body,
             "managed_by": Manager(**manager) if manager else None,
-            "unknown": tuple(body["unknown"]),
+            "unknown": (*body["unknown"], *unrecorded),
         }
     )
 

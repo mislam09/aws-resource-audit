@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from datetime import timedelta
 from typing import Any
@@ -7,6 +8,7 @@ from typing import Any
 import pytest
 from builders import NOW, resource, security_group, snapshot, tcp
 
+from aws_resource_audit import snapshot as snapshots
 from aws_resource_audit.compare.changes import Change, Comparison, compare
 from aws_resource_audit.errors import AuditError
 from aws_resource_audit.model import Manager, Resource, Severity, Snapshot, Status
@@ -101,6 +103,15 @@ def test_tags_that_became_unreadable_are_not_tags_removed():
     before = resource("s3/bucket", "logs", tags={"Owner": "a"}, config={"versioning": "Enabled"})
     after = replace(before, tags={}, unknown=("tags",))
     assert diff([before], [after]).changes == []
+
+
+def test_a_setting_that_an_older_version_did_not_record_is_not_a_change():
+    template = resource("ec2/launch-template", "lt-1", config={"images": [], "snapshots": ["s"]})
+    body = json.loads(snapshots.dumps(snapshot(template, captured_at=BEFORE)))
+    del body["resources"][0]["config"]["snapshots"]
+    before = snapshots.loads(json.dumps(body))
+    assert before.resources[0].unknown == ("snapshots",)
+    assert compare(before, snapshot(template)).changes == []
 
 
 # --- Noise

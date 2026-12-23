@@ -161,14 +161,14 @@ def test_group_named_by_something_without_an_interface_is_in_use(type_):
     user = resource(
         type_,
         "x",
-        config={"security_groups": ["sg-1"], "listeners": []},
+        config={"security_groups": ["sg-1"], "listeners": [], "snapshots": []},
         observed={"log_group": "x"},
     )
     assert found(snapshot(security_group("sg-1"), user), "security-group-unused") == []
 
 
 def test_group_that_a_launch_template_gives_by_name_is_in_use():
-    template = resource("ec2/launch-template", "lt-1", config={"security_groups": ["legacy"]})
+    template = launch_template(config={"security_groups": ["legacy"], "snapshots": []})
     groups = [
         security_group("sg-1", [tcp(80, "sg-2")], name="legacy"),
         security_group("sg-2", name="source"),
@@ -310,6 +310,31 @@ def test_copied_snapshot_is_not_said_to_have_lost_its_volume():
     ):
         (finding,) = snapshot_findings(copy)
         assert not any("no longer exists" in e for e in finding.evidence)
+
+
+def launch_template(**kwargs) -> Resource:
+    kwargs.setdefault("config", {"snapshots": ["snap-1"], "security_groups": []})
+    return resource("ec2/launch-template", "lt-1", **kwargs)
+
+
+@pytest.mark.parametrize("description", ["seed data", MADE_FOR_IMAGE])
+def test_snapshot_that_a_launch_template_needs_is_left_alone(description):
+    """Without it every launch from the template fails."""
+    assert snapshot_findings(ebs_snapshot(description=description), launch_template()) == []
+
+
+def test_snapshots_are_not_judged_when_launch_templates_are_unread():
+    unlisted = snapshot(
+        ebs_snapshot(), broken={("ec2/launch-template", "us-east-1"): Status.FAILED}
+    )
+    # As in a snapshot file from before the audit read this.
+    unrecorded = snapshot(
+        ebs_snapshot(), launch_template(config={"security_groups": []}, unknown=("snapshots",))
+    )
+    for snap in (unlisted, unrecorded):
+        analysis = analyse(snap, Config())
+        assert [f for f in analysis.findings if f.rule.startswith("snapshot-")] == []
+        assert "snapshot-old, snapshot-orphaned" in {n.check for n in analysis.not_evaluated}
 
 
 def test_snapshot_from_a_backup_policy_is_left_alone():

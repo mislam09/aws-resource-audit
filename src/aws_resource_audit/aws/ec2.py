@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 from aws_resource_audit.aws import ownership
@@ -13,6 +13,15 @@ from aws_resource_audit.normalise import aws_rules, aws_tags, cidr, role_name, t
 
 def _group_ids(groups: list[dict[str, Any]] | None) -> list[str]:
     return sorted(g["GroupId"] for g in groups or [])
+
+
+_MAPPINGS = "BlockDeviceMappings"
+
+
+def _backing_snapshots(mappings: Iterable[dict[str, Any]]) -> list[str]:
+    """The snapshots that an image or launch template creates its volumes from."""
+    found = {m.get("Ebs", {}).get("SnapshotId") for m in mappings}
+    return sorted(found - {None, ""})
 
 
 def _pages(
@@ -134,11 +143,7 @@ def images(scope: Scope) -> Iterator[Resource]:
             tags=tags,
             config={
                 "public": item.get("Public", False),
-                "snapshots": sorted(
-                    m["Ebs"]["SnapshotId"]
-                    for m in item.get("BlockDeviceMappings", [])
-                    if m.get("Ebs", {}).get("SnapshotId")
-                ),
+                "snapshots": _backing_snapshots(item.get(_MAPPINGS, [])),
             },
             observed={
                 "state": item.get("State"),
@@ -308,7 +313,8 @@ def route_tables(scope: Scope) -> Iterator[Resource]:
 
 
 def launch_templates(scope: Scope) -> Iterator[Resource]:
-    """The default and latest version of each template, which keep AMIs and groups in use."""
+    """The default and latest version of each template, which keep AMIs, snapshots and groups in
+    use."""
     versions: dict[str, dict[int, dict[str, Any]]] = {}
     names: dict[str, str] = {}
     for item in _pages(
@@ -345,6 +351,7 @@ def launch_templates(scope: Scope) -> Iterator[Resource]:
                 "images": sorted({d["ImageId"] for d in used if d.get("ImageId")}),
                 "instance_types": sorted({d["InstanceType"] for d in used if "InstanceType" in d}),
                 "security_groups": sorted(groups),
+                "snapshots": _backing_snapshots(m for d in used for m in d.get(_MAPPINGS, [])),
             },
             observed={"versions": sorted(by_number)},
             unknown=("tags",),

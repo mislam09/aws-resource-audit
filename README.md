@@ -84,7 +84,7 @@ Settings such as the tag policy, age limits, suppressions and prices go in a YAM
 | `security-group-unused` | Used by no interface, launch template, load balancer, database or function | Default groups, and groups named in the rules of a group in use |
 | `nat-gateway-unrouted` | No route table points to it | |
 | `snapshot-orphaned` | Made for an image that is now deregistered | Copies that somebody made, such as for disaster recovery |
-| `snapshot-old` | Older than 180 days | Snapshots behind an image or managed by a backup policy. Copies get low confidence |
+| `snapshot-old` | Older than 180 days | Snapshots behind an image or launch template, or managed by a backup policy. Copies get low confidence |
 | `load-balancer-idle` | No listeners, or no registered targets | Balancers that only redirect or return a fixed response |
 | `target-group-unattached` | Belongs to no load balancer | |
 | `db-instance-stopped` | Stopped | |
@@ -165,7 +165,8 @@ only the names are kept.
 - AWS does not record when a volume was detached or an address released from its instance. Passing a
   baseline helps: a resource that was idle in both snapshots gets a higher confidence.
 - Security groups can also be referenced from places it does not read, such as ECS services scaled to
-  zero, old launch template versions and peered VPCs. The next step in the report says so.
+  zero, old launch template versions and peered VPCs. The next step in the report says so. Of a launch
+  template it reads the default and the latest version.
 - Aurora clusters, ECS, EKS, DynamoDB, IAM and other services are not covered. One run reads one
   account.
 - A changed value of a Lambda environment variable is not detected. Bucket policies, bucket ACLs and
