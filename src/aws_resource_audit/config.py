@@ -88,6 +88,21 @@ class Config:
     max_attempts: int = 8
 
 
+class _Loader(yaml.SafeLoader):
+    """Refuses a repeated key. YAML would keep the last one and drop the rest without a word."""
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
+        seen = set()
+        for key, _ in node.value:
+            if not isinstance(key, yaml.ScalarNode):
+                raise ConfigError(f"line {key.start_mark.line + 1}: a key must be plain text")
+            if key.value in seen:
+                line = key.start_mark.line + 1
+                raise ConfigError(f"{key.value!r} is given twice, the second time on line {line}")
+            seen.add(key.value)
+        return super().construct_mapping(node, deep)
+
+
 _REGION = re.compile(r"[a-z]{2,4}(-[a-z]+)+-\d")
 
 
@@ -231,7 +246,7 @@ def _prices(value: Any) -> Prices | None:
 
 def parse(text: str, known_types: Sequence[str]) -> Config:
     try:
-        raw = yaml.safe_load(text)
+        raw = yaml.load(text, _Loader)  # noqa: S506, a SafeLoader with one more check
     except yaml.YAMLError as error:
         raise ConfigError(f"not valid YAML: {error}") from error
     body = _mapping(

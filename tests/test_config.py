@@ -38,6 +38,15 @@ def test_full_configuration():
     assert config.fail_on is Severity.MEDIUM
 
 
+def test_yaml_merge_keys_are_not_taken_for_repeats():
+    text = """
+    suppressions:
+      - &first {rule: a, resource: x, reason: r, expires: never}
+      - {<<: *first, resource: y}
+    """
+    assert [s.resource for s in parse(text, TYPES).suppressions] == ["x", "y"]
+
+
 def test_one_required_tag_needs_no_list():
     assert parse("tags: {required: Owner}", TYPES).tags.required == (RequiredTag("Owner"),)
 
@@ -78,6 +87,9 @@ def test_the_threshold_can_be_turned_off(text):
         ("prices: {elastic_ip_hour: cheap}", "must be a price"),
         ("prices: {elastic_ip_hour: .nan}", "must be a price"),
         ("regions: [", "not valid YAML"),
+        ("fail_on: high\nregions: [us-east-1]\nfail_on: none", "'fail_on' is given twice"),
+        ("? [a, b]\n: c", "line 1: a key must be plain text"),
+        ("tags:\n  exempt: [a]\n  exempt: [b]", "'exempt' is given twice"),
         ("- a list", "must be a mapping"),
     ],
 )
