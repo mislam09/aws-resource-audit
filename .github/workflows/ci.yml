@@ -64,10 +64,10 @@ jobs:
         run: test "$(docker run --rm --entrypoint id aws-resource-audit:ci -u)" = 10001
       - name: Build the demo account and read it with the image
         run: |
-          mkdir -p ~/.terraform.d/plugin-cache
+          export TF_PLUGIN_CACHE_DIR=~/.terraform.d/plugin-cache
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
           demo/capture.sh "$RUNNER_TEMP/capture"
         env:
-          TF_PLUGIN_CACHE_DIR: ~/.terraform.d/plugin-cache
           AUDIT: demo/audit-in-docker.sh
           IMAGE: aws-resource-audit:ci
       - name: Check what the audit reports about it
