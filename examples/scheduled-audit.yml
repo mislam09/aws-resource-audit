@@ -39,7 +39,7 @@ jobs:
       #     terraform -chdir=infrastructure init -input=false
       #     terraform -chdir=infrastructure show -json > terraform-state.json
 
-      - uses: mislam09/aws-resource-audit@v0.2.0
+      - uses: mislam09/aws-resource-audit@v0.3.0
         id: audit
         with:
           config: aws-audit.yml
