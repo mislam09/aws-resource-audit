@@ -491,6 +491,17 @@ def test_unmanaged_resources_exclude_what_someone_else_controls():
     }
 
 
+def test_a_resource_with_unread_tags_is_not_called_unmanaged():
+    """Its tags could say that a cluster or a CloudFormation stack owns it."""
+    owner_unread = resource("elb/target-group", "k8s-web", unknown=("tags",))
+    owner_known = resource("elb/target-group", "by-hand", unknown=("targets",))
+    result = drift([], owner_unread, owner_known)
+    assert [(i.rule, i.subject.id) for i in result.items] == [("drift-unmanaged", "by-hand")]
+    (unread,) = result.not_compared
+    assert unread.subject.id == "k8s-web"
+    assert "its tags could not be read, so another tool may own it" in unread.reason
+
+
 # --- Reading state files
 
 

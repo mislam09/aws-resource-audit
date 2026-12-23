@@ -80,6 +80,8 @@ class Region:
         known = [c for c in costs if c is not None]
         if resource.managed_by and resource.managed_by.kind not in ("aws-default", "instance"):
             evidence = [*evidence, f"It is managed by {resource.managed_by}"]
+        elif resource.owner_unread:
+            evidence = [*evidence, "Its tags could not be read, so another tool may own it"]
         return Finding(
             rule=rule,
             category=category,

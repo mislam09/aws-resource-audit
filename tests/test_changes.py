@@ -156,6 +156,19 @@ def test_a_new_exposure_is_listed_even_when_a_cluster_created_it():
     assert (churn.after, churn.added) == (2, 1)
 
 
+def test_unread_tags_leave_open_whether_a_new_or_missing_resource_is_churn():
+    """With its tags, the same target group would only be counted."""
+    unread = resource("elb/target-group", "k8s-web", unknown=("tags",))
+    for before, after, verb in (([], [unread], "Added"), ([unread], [], "Removed")):
+        (change,) = diff(before, after).changes
+        assert change.title == (
+            f"{verb}, but its tags could not be read, so another tool may have done this"
+        )
+    renewed = [replace(unread, id=i, arn=i, name="web") for i in ("one", "two")]
+    (change,) = diff([renewed[0]], [renewed[1]]).changes
+    assert change.title.startswith("Replaced one, but its tags could not be read")
+
+
 def test_a_change_to_an_autoscaling_instance_is_still_reported():
     group = Manager("auto-scaling-group", "web")
     before = resource("ec2/instance", "i-1", managed_by=group, config={"imds_tokens": "required"})

@@ -147,7 +147,11 @@ def detect(state: list[StateResource], snapshot: Snapshot) -> Drift:
                 details=tuple(details),
             )
         )
-    result.items.extend(_unmanaged(snapshot, managed))
+    for found in _unmanaged(snapshot, managed):
+        if isinstance(found, NotEvaluated):
+            result.not_compared.append(found)
+        else:
+            result.items.append(found)
     result.items.sort(
         key=lambda i: (-i.severity, i.rule, i.subject.type, i.subject.region, i.subject.id)
     )
@@ -175,7 +179,7 @@ def _attached_to(resource: Resource) -> list[str]:
     return [value] if isinstance(value, str) else value or []
 
 
-def _unmanaged(snapshot: Snapshot, managed: set[str]) -> Iterator[DriftItem]:
+def _unmanaged(snapshot: Snapshot, managed: set[str]) -> Iterator[DriftItem | NotEvaluated]:
     for resource in snapshot.of_type(*COMPARED_TYPES):
         if resource.id in managed or resource.arn in managed:
             continue
@@ -188,10 +192,20 @@ def _unmanaged(snapshot: Snapshot, managed: set[str]) -> Iterator[DriftItem]:
         # AWS services create these log groups themselves the first time they write to them.
         if resource.type == "logs/log-group" and resource.id.startswith("/aws/"):
             continue
+        subject = Subject.of(resource)
+        if resource.owner_unread:
+            yield NotEvaluated(
+                "terraform",
+                resource.region,
+                "it is in none of the given Terraform states, but its tags could not be read, so "
+                "another tool may own it",
+                subject,
+            )
+            continue
         yield DriftItem(
             rule="drift-unmanaged",
             severity=Severity.LOW,
-            subject=Subject.of(resource),
+            subject=subject,
             title="Deployed but in none of the given Terraform states",
             next_step="Import it, delete it, or pass the state file of the stack that owns it.",
         )

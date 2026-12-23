@@ -83,6 +83,11 @@ class Resource:
     def label(self) -> str:
         return self.name or self.id
 
+    @property
+    def owner_unread(self) -> bool:
+        """Mostly it is the tags that say what manages a resource."""
+        return self.managed_by is None and "tags" in self.unknown
+
 
 class Status(StrEnum):
     COMPLETE = "complete"

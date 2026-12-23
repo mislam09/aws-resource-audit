@@ -413,6 +413,11 @@ def test_target_group_with_no_balancer_is_orphaned():
     assert len(found(snapshot(target_group(0)), "target-group-unattached")) == 1
 
 
+def test_a_finding_says_when_the_owner_could_not_be_read():
+    (finding,) = found(snapshot(target_group(0, unknown=("tags",))), "target-group-unattached")
+    assert "Its tags could not be read, so another tool may own it" in finding.evidence
+
+
 def nat_gateway(state: str = "available") -> Resource:
     return resource("ec2/nat-gateway", "nat-1", observed={"state": state})
 

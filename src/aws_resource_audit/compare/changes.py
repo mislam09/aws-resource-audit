@@ -111,6 +111,9 @@ def changed_fields(details: list[Difference]) -> str:
 
 def _change(rule: str, base: Severity, resource: Resource, title: str, details: Any) -> Change:
     severity = max([base, *(d.rating.severity for d in details)])
+    if rule != "resource-changed" and resource.owner_unread:
+        # With its tags, this might have been counted as churn.
+        title += ", but its tags could not be read, so another tool may have done this"
     return Change(rule, severity, Subject.of(resource), title, NEXT_STEP, tuple(details))
 
 
