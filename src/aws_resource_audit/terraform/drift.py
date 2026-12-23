@@ -49,6 +49,20 @@ def _redact(found: list[Difference], expected: Expected) -> list[Difference]:
     return result
 
 
+def _redact_subject(subject: Subject, expected: Expected) -> Subject:
+    """Hide a sensitive name or ID, and an ARN that spells it out. The address remains."""
+
+    def shown(text: str, instead: str) -> str:
+        return instead if any(secret in text for secret in expected.hidden) else text
+
+    return replace(
+        subject,
+        id=shown(subject.id, REDACTED),
+        arn=shown(subject.arn, ""),
+        name=shown(subject.name, ""),
+    )
+
+
 def _compare(expected: Expected, actual: Resource) -> list[Difference]:
     deployed = {**actual.config, "tags": user_tags(actual.tags)}
     relevant = {key: deployed.get(key) for key in expected.config}
@@ -75,7 +89,8 @@ def _why_not_compared(expected: Expected, snapshot: Snapshot) -> str | None:
 def _subject(expected: Expected, snapshot: Snapshot) -> Subject:
     arn = expected.id if expected.id.startswith("arn:") else ""
     region = expected.region or "unknown"
-    return Subject(expected.type, expected.id, arn, region, expected.name)
+    subject = Subject(expected.type, expected.id, arn, region, expected.name)
+    return _redact_subject(subject, expected)
 
 
 def detect(state: list[StateResource], snapshot: Snapshot) -> Drift:
@@ -112,7 +127,7 @@ def detect(state: list[StateResource], snapshot: Snapshot) -> Drift:
             DriftItem(
                 rule="drift-changed",
                 severity=max([Severity.LOW, *(d.rating.severity for d in details)]),
-                subject=Subject.of(actual),
+                subject=_redact_subject(Subject.of(actual), expected),
                 title=f"Differs from Terraform in {changed_fields(details)}",
                 next_step="Run 'terraform plan'. Apply it to restore the recorded settings, or "
                 "change the configuration to keep the deployed ones.",

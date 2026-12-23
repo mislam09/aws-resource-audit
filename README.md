@@ -152,8 +152,9 @@ stored logs, are kept as evidence and not compared.
 
 **Secrets stay out.** State files contain secrets. Only the settings listed in
 [mapping.py](src/aws_resource_audit/terraform/mapping.py) are read from them, and a value that
-Terraform marks as sensitive is compared but shown as `(sensitive)`. For Lambda environment variables
-only the names are kept.
+Terraform marks as sensitive is compared but shown as `(sensitive)`. That covers the comparison with
+Terraform; a name or tag that AWS itself reports is shown wherever else it comes up. For Lambda
+environment variables only the names are kept.
 
 ## Limits
 

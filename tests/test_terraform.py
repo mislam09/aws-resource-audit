@@ -156,9 +156,9 @@ def test_the_default_group_can_be_managed():
 # --- Tags and values
 
 
-def volume_state(**values: Any) -> StateResource:
+def volume_state(sensitive: tuple[str, ...] = (), **values: Any) -> StateResource:
     base = {"id": "vol-1", "arn": f"{ARN}:volume/vol-1", "size": 10, "type": "gp3"}
-    return managed("aws_ebs_volume", **{**base, **values})
+    return managed("aws_ebs_volume", sensitive, **{**base, **values})
 
 
 def volume(**kwargs: Any) -> Resource:
@@ -325,6 +325,52 @@ def test_a_sensitive_rule_is_hidden_from_the_path_too():
     (item,) = drift([state], deployed).items
     assert "203.0.113.7" not in repr(item.details)
     assert "alice" not in repr(item.details)
+
+
+SECRET = "TOPSECRET"
+
+
+@pytest.mark.parametrize(
+    ("deployed_as", "state"),
+    [
+        (
+            ("ec2/volume", "vol-1"),
+            volume_state(
+                sensitive=("tags", "tags_all"), tags={"Name": SECRET}, tags_all={"Name": SECRET}
+            ),
+        ),
+        (
+            ("lambda/function", SECRET),
+            managed(
+                "aws_lambda_function",
+                ("function_name",),
+                function_name=SECRET,
+                arn=f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:{SECRET}",
+                memory_size=128,
+            ),
+        ),
+        # The ARN is the ID here. Terraform does not mark it, although it spells out the name.
+        (
+            ("elb/load-balancer", f"{ELB}:loadbalancer/app/{SECRET}/1"),
+            managed(
+                "aws_lb",
+                ("name",),
+                name=SECRET,
+                arn=f"{ELB}:loadbalancer/app/{SECRET}/1",
+                internal=True,
+            ),
+        ),
+    ],
+    ids=["name tag", "function name", "balancer name"],
+)
+def test_a_sensitive_name_is_not_shown_whether_missing_or_changed(deployed_as, state):
+    different = {"size_gib": 99, "memory_mib": 1024, "scheme": "internet-facing", "name": SECRET}
+    deployed = resource(*deployed_as, name=SECRET, tags={"Name": SECRET}, config=different)
+    (missing,), (changed,) = drift([state]).items, drift([state], deployed).items
+    assert (missing.rule, changed.rule) == ("drift-missing", "drift-changed")
+    for item in (missing, changed):
+        assert SECRET not in repr(item)
+        assert item.address == f"{state.type}.this", "which still says what it is about"
 
 
 # --- Missing and unmanaged

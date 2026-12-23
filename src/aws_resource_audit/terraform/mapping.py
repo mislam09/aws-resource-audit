@@ -32,6 +32,8 @@ class Expected:
     account_id: str | None
     # Fields that Terraform marks sensitive: compared, but never shown.
     redacted: set[str] = field(default_factory=set)
+    # The name or ID itself, if Terraform marks it sensitive.
+    hidden: set[str] = field(default_factory=set)
     # Volumes and interfaces created along with an instance, which have no address of their own.
     owns: set[str] = field(default_factory=set)
 
@@ -268,19 +270,24 @@ def _expected(resource: StateResource, mapping: _Mapping) -> Expected:
         if resource.sensitive & {"tags", "tags_all"}:
             redacted.add("tags")
     region, account = _location(values, values[mapping.id])
+    if mapping.name:
+        label, named_by = values.get(mapping.name), {mapping.name}
+    else:
+        label = (values.get("tags_all") or values.get("tags") or {}).get("Name")
+        named_by = {"tags", "tags_all"}
+    hidden = {label} if resource.sensitive & named_by else set()
+    if mapping.id in resource.sensitive:
+        hidden.add(values[mapping.id])
     return Expected(
         address=resource.address,
         type=mapping.type,
         id=values[mapping.id],
-        name=str(
-            values.get(mapping.name)
-            if mapping.name
-            else (values.get("tags_all") or values.get("tags") or {}).get("Name") or ""
-        ),
+        name=label or "",
         config=config,
         region=region,
         account_id=account,
         redacted=redacted,
+        hidden={text for text in hidden if text},
     )
 
 
