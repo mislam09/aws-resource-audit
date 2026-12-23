@@ -135,6 +135,16 @@ def test_autoscaling_replacements_are_counted_not_listed():
     assert churn.manager == "auto-scaling-group web"
 
 
+def test_a_new_exposure_is_listed_even_when_a_cluster_created_it():
+    cluster = Manager("kubernetes", "prod")
+    web = security_group("sg-1", [tcp(443, "0.0.0.0/0")], name="web", managed_by=cluster)
+    database = security_group("sg-2", [tcp(5432, "0.0.0.0/0")], name="db", managed_by=cluster)
+    result = diff([], [web, database])
+    assert [(c.subject.id, c.severity) for c in result.changes] == [("sg-2", Severity.HIGH)]
+    (churn,) = result.churn
+    assert (churn.after, churn.added) == (2, 1)
+
+
 def test_a_change_to_an_autoscaling_instance_is_still_reported():
     group = Manager("auto-scaling-group", "web")
     before = resource("ec2/instance", "i-1", managed_by=group, config={"imds_tokens": "required"})

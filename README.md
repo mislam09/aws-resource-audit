@@ -88,7 +88,7 @@ Settings such as the tag policy, age limits, suppressions and prices go in a YAM
 | `target-group-unattached` | Belongs to no load balancer | |
 | `db-instance-stopped` | Stopped | |
 | `log-group-orphaned` | A Lambda log group whose function is gone | Lambda@Edge groups, and groups a function is configured to use |
-| `resource-added`, `-removed`, `-changed`, `-replaced` | Differences from the baseline | Instances replaced by Auto Scaling and similar churn, which is only counted |
+| `resource-added`, `-removed`, `-changed`, `-replaced` | Differences from the baseline | Instances replaced by Auto Scaling and similar churn, which is only counted unless it exposes something to the internet |
 | `drift-changed`, `-missing`, `-unmanaged` | Differences from Terraform state | Resources managed by CloudFormation, Auto Scaling or Kubernetes |
 
 It reads 17 resource types: EC2 instances, volumes, snapshots, images, Elastic IPs, network
@@ -166,7 +166,8 @@ only the names are kept.
   zero, old launch template versions and peered VPCs. The next step in the report says so.
 - Aurora clusters, ECS, EKS, DynamoDB, IAM and other services are not covered. One run reads one
   account.
-- A changed value of a Lambda environment variable is not detected.
+- A changed value of a Lambda environment variable is not detected. Bucket policies, bucket ACLs and
+  IAM policies are not read, so a change that makes a bucket public through them is not reported.
 - Drift is measured against the state file, that is, the last applied configuration. It does not
   evaluate `.tf` files.
 

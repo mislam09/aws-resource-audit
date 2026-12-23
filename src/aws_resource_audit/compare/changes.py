@@ -159,9 +159,14 @@ def compare(before: Snapshot, after: Snapshot) -> Comparison:
 
     removed = [r for a, r in old.items() if a not in new and readable(after, r)]
     added = [r for a, r in new.items() if a not in old and readable(before, r)]
-    result.churn = _count_churn(old, new, removed, added)
+    result.churn = _count_churn(
+        old,
+        new,
+        [r for r in removed if _is_churn(r)],
+        [r for r in added if _is_churn(r) and not _is_exposed(r)],
+    )
     removed = [r for r in removed if not _is_churn(r)]
-    added = [r for r in added if not _is_churn(r)]
+    added = [r for r in added if not _is_churn(r) or _is_exposed(r)]
 
     replaced = set()
     for gone, fresh in _replacements(removed, added):
@@ -196,6 +201,12 @@ def compare(before: Snapshot, after: Snapshot) -> Comparison:
 
 def _is_churn(resource: Resource) -> bool:
     return resource.managed_by is not None and resource.managed_by.ephemeral
+
+
+def _is_exposed(resource: Resource) -> bool:
+    """Risky enough to report whoever created it, such as a cluster opening a database port."""
+    found = risks(resource.type, resource.config, resource.unknown)
+    return any(d.rating.severity is Severity.HIGH for d in found)
 
 
 def _count_churn(
