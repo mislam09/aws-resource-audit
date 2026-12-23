@@ -88,7 +88,7 @@ Settings such as the tag policy, age limits, suppressions and prices go in a YAM
 | `load-balancer-idle` | No listeners, or no registered targets | Balancers that only redirect or return a fixed response |
 | `target-group-unattached` | Belongs to no load balancer | |
 | `db-instance-stopped` | Stopped | |
-| `log-group-orphaned` | A Lambda log group whose function is gone | Lambda@Edge groups, and groups a function is configured to use |
+| `log-group-orphaned` | A Lambda log group whose function is gone or logs elsewhere | Lambda@Edge groups, and groups a function is configured to use |
 | `resource-added`, `-removed`, `-changed`, `-replaced` | Differences from the baseline | Instances replaced by Auto Scaling and similar churn, which is only counted unless it exposes something to the internet |
 | `drift-changed`, `-missing`, `-unmanaged` | Differences from Terraform state | Resources managed by CloudFormation, Auto Scaling or Kubernetes |
 

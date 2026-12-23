@@ -569,23 +569,31 @@ _EDGE_LOGS = re.compile(r"/aws/lambda/[a-z]{2}(-[a-z]+)+-\d\..+")
 
 
 def orphaned_log_groups(region: Region) -> Iterator[Finding]:
-    in_use = {f.observed["log_group"] for f in region.all("lambda/function")}
+    logs_to = {f.id: f.observed["log_group"] for f in region.all("lambda/function")}
+    in_use = set(logs_to.values())
     for group in region.all("logs/log-group"):
         name = group.id
         if not name.startswith(_LAMBDA_LOGS) or name in in_use or _EDGE_LOGS.fullmatch(name):
             continue
+        function = name.removeprefix(_LAMBDA_LOGS)
+        moved_to = logs_to.get(function)
+        if moved_to:
+            title = "Log group is no longer used by its function"
+            evidence = f"Function {function} exists, and it logs to {moved_to} instead"
+        else:
+            title = "Log group outlived its function"
+            evidence = f"No function in the region logs to it, and {function} does not exist"
         retention = group.config.get("retention_days")
         stored = group.observed.get("stored_bytes") or 0
         yield region.finding(
             "log-group-orphaned",
             "orphaned",
             Severity.LOW,
-            Confidence.MEDIUM,
+            Confidence.LOW if moved_to else Confidence.MEDIUM,
             group,
-            "Log group outlived its function",
+            title,
             [
-                f"No function in the region logs to it, and {name.removeprefix(_LAMBDA_LOGS)} "
-                "does not exist",
+                evidence,
                 f"It stores {stored / 1024**2:.1f} MiB and "
                 + (f"keeps logs for {retention} days" if retention else "never expires them"),
             ],

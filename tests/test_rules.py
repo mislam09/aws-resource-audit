@@ -454,6 +454,14 @@ def test_log_groups_of_deleted_functions_are_orphaned():
     assert [f.subject.id for f in found(snap, "log-group-orphaned")] == ["/aws/lambda/gone"]
 
 
+def test_the_old_log_group_of_a_function_that_logs_elsewhere_is_described_as_that():
+    snap = snapshot(log_group("/aws/lambda/foo"), function("foo", "/custom/foo"))
+    (finding,) = found(snap, "log-group-orphaned")
+    assert finding.confidence is Confidence.LOW
+    assert finding.evidence[0] == "Function foo exists, and it logs to /custom/foo instead"
+    assert "outlived" not in finding.title
+
+
 # --- Tags
 
 POLICY = Config(tags=TagPolicy((RequiredTag("Owner"), RequiredTag("Environment", ("dev", "prod")))))
