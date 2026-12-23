@@ -4,6 +4,7 @@ AWS Resource Audit  account 123456789012
 FAILED  4 items at or above high severity
 
 Changes since 2026-12-23 18:20 UTC  2 high, 2 medium, 3 low
+  If nobody expected a change, look the resource up in CloudTrail to see who made it and when.
   HIGH    app (sg-c4ad338c9448b25ef)  ec2/security-group  us-east-1
           Changed ingress  [resource-changed]
           - ingress: added tcp 22 from 0.0.0.0/0 (open to the internet)
@@ -27,8 +28,6 @@ Changes since 2026-12-23 18:20 UTC  2 high, 2 medium, 3 low
           - memory_mib: 512 -> 1024
   LOW     app/requests  logs/log-group  us-east-1
           Removed  [resource-removed]
-          Next: If nobody expected this, look the resource up in CloudTrail to see who did it and
-                when.
   Not counted as a change: ec2/instance in auto-scaling-group web, us-east-1: 2 before, 2 now (1
   added, 1 removed).
   Not counted as a change: instance-attached ec2/network-interface, us-east-1: 6 before, 8 now (2

@@ -144,6 +144,7 @@ details[open] .severity::before { transform: rotate(45deg); }
 
 <section data-section aria-labelledby="changes">
   <h2 id="changes">Changes since 2026-12-23 18:20 UTC</h2>
+  <p class="muted">If nobody expected a change, look the resource up in CloudTrail to see who made it and when.</p>
   <div class="entries">
   <details data-severity="3" open>
   <summary>
@@ -154,7 +155,6 @@ details[open] .severity::before { transform: rotate(45deg); }
   </summary>
   <div class="body">
     <ul><li>ingress: added tcp 22 from 0.0.0.0/0 (open to the internet)</li></ul>
-    <p><strong>Next step.</strong> If nobody expected this, look the resource up in CloudTrail to see who did it and when.</p>
     <p class="muted">Rule <code>resource-changed</code>.
 <br><code>arn:aws:ec2:us-east-1:123456789012:security-group/sg-c4ad338c9448b25ef</code></p>
   </div>
@@ -169,7 +169,6 @@ details[open] .severity::before { transform: rotate(45deg); }
   </summary>
   <div class="body">
     <ul><li>public_access_block: removed block_public_acls, block_public_policy, ignore_public_acls, restrict_public_buckets (guards against public access are off)</li></ul>
-    <p><strong>Next step.</strong> If nobody expected this, look the resource up in CloudTrail to see who did it and when.</p>
     <p class="muted">Rule <code>resource-changed</code>.
 <br><code>arn:aws:s3:::demo-example-exports</code></p>
   </div>
@@ -184,7 +183,6 @@ details[open] .severity::before { transform: rotate(45deg); }
   </summary>
   <div class="body">
     <ul><li>imds_tokens: optional (metadata service v1 is allowed)</li></ul>
-    <p><strong>Next step.</strong> If nobody expected this, look the resource up in CloudTrail to see who did it and when.</p>
     <p class="muted">Rule <code>resource-added</code>.
 <br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-7711ef69f6f70de14</code></p>
   </div>
@@ -199,7 +197,6 @@ details[open] .severity::before { transform: rotate(45deg); }
   </summary>
   <div class="body">
     <ul><li>backup_retention_days: 14 -&gt; 1 (backups are kept for less time)</li><li>deletion_protection: true -&gt; false (deletion protection is off)</li></ul>
-    <p><strong>Next step.</strong> If nobody expected this, look the resource up in CloudTrail to see who did it and when.</p>
     <p class="muted">Rule <code>resource-changed</code>.
 <br><code>arn:aws:rds:us-east-1:123456789012:db:main</code></p>
   </div>
@@ -214,7 +211,6 @@ details[open] .severity::before { transform: rotate(45deg); }
   </summary>
   <div class="body">
     <ul><li>instance_type: t3.medium -&gt; t3.xlarge</li></ul>
-    <p><strong>Next step.</strong> If nobody expected this, look the resource up in CloudTrail to see who did it and when.</p>
     <p class="muted">Rule <code>resource-changed</code>.
 <br><code>arn:aws:ec2:us-east-1:123456789012:instance/i-0ffc3ea570c12a4a5</code></p>
   </div>
@@ -229,7 +225,6 @@ details[open] .severity::before { transform: rotate(45deg); }
   </summary>
   <div class="body">
     <ul><li>environment_names: added DEBUG</li><li>memory_mib: 512 -&gt; 1024</li></ul>
-    <p><strong>Next step.</strong> If nobody expected this, look the resource up in CloudTrail to see who did it and when.</p>
     <p class="muted">Rule <code>resource-changed</code>.
 <br><code>arn:aws:lambda:us-east-1:123456789012:function:resize</code></p>
   </div>
@@ -243,7 +238,6 @@ details[open] .severity::before { transform: rotate(45deg); }
     <span class="title">Removed</span>
   </summary>
   <div class="body">
-    <p><strong>Next step.</strong> If nobody expected this, look the resource up in CloudTrail to see who did it and when.</p>
     <p class="muted">Rule <code>resource-removed</code>.
 <br><code>arn:aws:logs:us-east-1:123456789012:log-group:app/requests</code></p>
   </div>

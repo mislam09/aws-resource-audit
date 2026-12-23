@@ -13,15 +13,17 @@ Account 123456789012, 2026-12-23 18:20 UTC, 54 resources in us-east-1, us-west-2
 
 ## Changes since 2026\-12\-23 18:20 UTC
 
+If nobody expected a change, look the resource up in CloudTrail to see who made it and when.
+
 | Severity | Resource | Detail |
 | --- | --- | --- |
-| high | **app \(sg\-c4ad338c9448b25ef\)**<br>ec2/security\-group<br>us\-east\-1 | **Changed ingress** (resource\-changed)<br>ingress: added tcp 22 from 0.0.0.0/0 \(open to the internet\)<br>*Next:* If nobody expected this, look the resource up in CloudTrail to see who did it and when. |
-| high | **demo\-example\-exports**<br>s3/bucket<br>us\-east\-1 | **Changed public\_access\_block** (resource\-changed)<br>public\_access\_block: removed block\_public\_acls, block\_public\_policy, ignore\_public\_acls, restrict\_public\_buckets \(guards against public access are off\)<br>*Next:* If nobody expected this, look the resource up in CloudTrail to see who did it and when. |
-| medium | **model\-test \(i\-7711ef69f6f70de14\)**<br>ec2/instance<br>us\-east\-1 | **Added** (resource\-added)<br>imds\_tokens: optional \(metadata service v1 is allowed\)<br>*Next:* If nobody expected this, look the resource up in CloudTrail to see who did it and when. |
-| medium | **main**<br>rds/db\-instance<br>us\-east\-1 | **Changed backup\_retention\_days, deletion\_protection** (resource\-changed)<br>backup\_retention\_days: 14 \-\> 1 \(backups are kept for less time\)<br>deletion\_protection: true \-\> false \(deletion protection is off\)<br>*Next:* If nobody expected this, look the resource up in CloudTrail to see who did it and when. |
-| low | **api\-1 \(i\-0ffc3ea570c12a4a5\)**<br>ec2/instance<br>us\-east\-1 | **Changed instance\_type** (resource\-changed)<br>instance\_type: t3.medium \-\> t3.xlarge<br>*Next:* If nobody expected this, look the resource up in CloudTrail to see who did it and when. |
-| low | **resize**<br>lambda/function<br>us\-east\-1 | **Changed environment\_names, memory\_mib** (resource\-changed)<br>environment\_names: added DEBUG<br>memory\_mib: 512 \-\> 1024<br>*Next:* If nobody expected this, look the resource up in CloudTrail to see who did it and when. |
-| low | **app/requests**<br>logs/log\-group<br>us\-east\-1 | **Removed** (resource\-removed)<br>*Next:* If nobody expected this, look the resource up in CloudTrail to see who did it and when. |
+| high | **app \(sg\-c4ad338c9448b25ef\)**<br>ec2/security\-group<br>us\-east\-1 | **Changed ingress** (resource\-changed)<br>ingress: added tcp 22 from 0.0.0.0/0 \(open to the internet\) |
+| high | **demo\-example\-exports**<br>s3/bucket<br>us\-east\-1 | **Changed public\_access\_block** (resource\-changed)<br>public\_access\_block: removed block\_public\_acls, block\_public\_policy, ignore\_public\_acls, restrict\_public\_buckets \(guards against public access are off\) |
+| medium | **model\-test \(i\-7711ef69f6f70de14\)**<br>ec2/instance<br>us\-east\-1 | **Added** (resource\-added)<br>imds\_tokens: optional \(metadata service v1 is allowed\) |
+| medium | **main**<br>rds/db\-instance<br>us\-east\-1 | **Changed backup\_retention\_days, deletion\_protection** (resource\-changed)<br>backup\_retention\_days: 14 \-\> 1 \(backups are kept for less time\)<br>deletion\_protection: true \-\> false \(deletion protection is off\) |
+| low | **api\-1 \(i\-0ffc3ea570c12a4a5\)**<br>ec2/instance<br>us\-east\-1 | **Changed instance\_type** (resource\-changed)<br>instance\_type: t3.medium \-\> t3.xlarge |
+| low | **resize**<br>lambda/function<br>us\-east\-1 | **Changed environment\_names, memory\_mib** (resource\-changed)<br>environment\_names: added DEBUG<br>memory\_mib: 512 \-\> 1024 |
+| low | **app/requests**<br>logs/log\-group<br>us\-east\-1 | **Removed** (resource\-removed) |
 
 - Not counted as a change: ec2/instance in auto\-scaling\-group web, us\-east\-1: 2 before, 2 now \(1 added, 1 removed\).
 - Not counted as a change: instance\-attached ec2/network\-interface, us\-east\-1: 6 before, 8 now \(2 added, 0 removed\).

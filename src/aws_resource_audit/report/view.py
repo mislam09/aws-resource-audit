@@ -10,7 +10,7 @@ from typing import Any
 
 from aws_resource_audit.analysis.findings import Finding, Subject
 from aws_resource_audit.audit import Item, Outcome, Report
-from aws_resource_audit.compare.changes import Change, Churn
+from aws_resource_audit.compare.changes import NEXT_STEP, Change, Churn
 from aws_resource_audit.compare.difference import Difference
 from aws_resource_audit.model import Severity
 from aws_resource_audit.normalise import rule_text
@@ -139,7 +139,8 @@ def _entry(item: Item, currency: str) -> Entry:
             else _difference(d, "added", "removed", "{} -> {}")
             for d in item.details
         )
-        return Entry(item.severity, item.rule, item.subject, item.title, points, item.next_step)
+        # The next step is the same for every change, so the section gives it once.
+        return Entry(item.severity, item.rule, item.subject, item.title, points)
     return Entry(
         severity=item.severity,
         rule=item.rule,
@@ -199,6 +200,7 @@ def _sections(report: Report) -> Iterable[Section]:
             f"Changes since {since}",
             entries(report.comparison.changes),
             "No meaningful changes.",
+            summary=(NEXT_STEP,) if report.comparison.changes else (),
             footnotes=tuple(f"Not counted as a change: {c}." for c in churn),
         )
     if report.drift is not None:
