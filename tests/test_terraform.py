@@ -359,6 +359,16 @@ def test_what_was_not_read_is_not_missing(values, kwargs, reason):
     assert reason in result.not_compared[0].reason
 
 
+def test_a_bucket_is_expected_in_its_own_region_and_not_the_provider_s():
+    """ "region" is where the provider sends its calls. The bucket's ARN names no region."""
+    bucket = managed(
+        "aws_s3_bucket", bucket="b", arn="arn:aws:s3:::b", region=REGION, bucket_region="eu-west-1"
+    )
+    result = drift([bucket])
+    assert result.items == []
+    assert "it is in eu-west-1, which this audit did not read" in result.not_compared[0].reason
+
+
 def test_region_is_inferred_when_the_rest_of_the_state_agrees():
     """Before provider 6, a NAT gateway's state did not say which region it is in."""
     gateway = managed("aws_nat_gateway", id="nat-1", subnet_id="subnet-1")

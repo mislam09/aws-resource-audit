@@ -20,7 +20,7 @@ from aws_resource_audit.aws import collect as collect_module
 from aws_resource_audit.aws.collect import RESOURCE_TYPES, collect
 from aws_resource_audit.aws.session import Clients, Identity, gap_from
 from aws_resource_audit.errors import AccessError
-from aws_resource_audit.model import Snapshot, Status
+from aws_resource_audit.model import Manager, Snapshot, Status
 
 EAST, WEST = "us-east-1", "us-west-2"
 
@@ -260,6 +260,45 @@ def test_a_list_longer_than_a_page_is_read_to_the_end(aws):
     assert len(snapshot.resources) == 12
 
 
+# Every call that reads one more detail of a listed resource: what it fills in, and for what.
+DETAILS = [
+    ("GetBucketTagging", "s3/bucket", "tags"),
+    ("GetBucketVersioning", "s3/bucket", "versioning"),
+    ("GetPublicAccessBlock", "s3/bucket", "public_access_block"),
+    ("GetBucketEncryption", "s3/bucket", "encryption"),
+    ("ListTags", "lambda/function", "tags"),
+    ("ListTagsForResource", "logs/log-group", "tags"),
+    ("DescribeListeners", "elb/load-balancer", "listeners"),
+    ("DescribeTargetHealth", "elb/target-group", "targets"),
+    ("DescribeTags", "elb/load-balancer", "tags"),
+    ("DescribeTags", "elb/target-group", "tags"),
+    ("DescribeTags", "elb/classic-load-balancer", "tags"),
+]
+
+
+@pytest.mark.parametrize(("operation", "type_", "field"), DETAILS)
+def test_a_detail_that_could_not_be_read_is_unknown_not_empty(aws, operation, type_, field):
+    seed_everything()
+    clients = FaultyClients({(operation, EAST): always(403, "AccessDenied")})
+    snapshot = collect(clients, [EAST], [type_])
+    (item,) = snapshot.resources
+    assert item.unknown == (field,)
+    assert item.tags == {} or field != "tags"
+    assert item.config.get(field) is None
+    assert item.observed.get(field) is None
+    (entry,) = snapshot.gaps
+    assert entry.status is Status.COMPLETE, "the list itself is complete"
+    assert [(g.field, g.resources, g.reason) for g in entry.gaps] == [(field, 1, "access-denied")]
+
+
+def test_a_bucket_whose_region_could_not_be_read_is_kept(aws):
+    """It may be in an audited region, so leaving it out would hide it."""
+    boto3.client("s3").create_bucket(Bucket="assets")
+    clients = FaultyClients({("GetBucketLocation", EAST): always(403, "AccessDenied")})
+    snapshot = collect(clients, [EAST], ["s3/bucket"])
+    assert [(b.region, b.unknown) for b in snapshot.resources] == [("unknown", ("region",))]
+
+
 def test_unreadable_tags_are_marked_unknown_not_empty(aws):
     boto3.client("s3").create_bucket(Bucket="one")
     boto3.client("s3").create_bucket(Bucket="two")
@@ -334,6 +373,48 @@ def test_terminated_instances_are_not_inventory(aws):
     ec2.terminate_instances(InstanceIds=[created[0]["InstanceId"]])
     snapshot = collect(Clients(), [EAST], types=["ec2/instance"])
     assert [i.id for i in snapshot.resources] == [created[1]["InstanceId"]]
+
+
+@pytest.mark.parametrize(
+    ("type_", "operation", "change"),
+    [
+        (
+            "ec2/instance",
+            "ec2.DescribeInstances",
+            lambda r: r["Reservations"][0]["Instances"][0]["State"].update(Name="shutting-down"),
+        ),
+        *(
+            (
+                "ec2/nat-gateway",
+                "ec2.DescribeNatGateways",
+                lambda r, state=state: r["NatGateways"][0].update(State=state),
+            )
+            for state in ("deleting", "deleted")
+        ),
+    ],
+    ids=["instance", "deleting gateway", "deleted gateway"],
+)
+def test_what_is_on_its_way_out_is_not_inventory(aws, type_, operation, change):
+    """EC2 goes on listing it for up to an hour."""
+    seed_everything()
+    assert len(collect(Clients(), [EAST], [type_]).resources) == 1
+    assert collect(altering(Clients(), operation, change), [EAST], [type_]).resources == ()
+
+
+@pytest.mark.parametrize(
+    ("deleted_with_it", "manager"), [(True, Manager("instance", "i-1")), (False, None)]
+)
+def test_a_volume_belongs_to_its_instance_only_if_it_goes_with_it(aws, deleted_with_it, manager):
+    """A data volume that outlives the instance is somebody's, and losing it is a change."""
+    boto3.client("ec2", region_name=EAST).create_volume(Size=8, AvailabilityZone="us-east-1a")
+    attachment = {"InstanceId": "i-1", "DeleteOnTermination": deleted_with_it}
+    clients = altering(
+        Clients(),
+        "ec2.DescribeVolumes",
+        lambda reply: reply["Volumes"][0].update(Attachments=[attachment]),
+    )
+    (volume,) = collect(clients, [EAST], ["ec2/volume"]).resources
+    assert volume.managed_by == manager
 
 
 def test_rejected_credentials_stop_the_audit(aws):
