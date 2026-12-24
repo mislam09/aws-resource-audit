@@ -273,7 +273,10 @@ def _gaps(report: Report) -> Iterable[tuple[str, str, str]]:
 def _headline(report: Report) -> str:
     over = len(report.over_threshold)
     limit = report.config.fail_on
-    text = f"{_items(over)} at or above {limit.label} severity" if over and limit else ""
+    # Not "if limit": the lowest severity is 0.
+    text = ""
+    if over and limit is not None:
+        text = f"{_items(over)} at or above {limit.label} severity"
     unread = [
         name
         for name, complete in (
@@ -287,7 +290,9 @@ def _headline(report: Report) -> str:
         return f"{text}, and {missing}" if text else missing.capitalize()
     if text:
         return text
-    return f"Nothing at or above {limit.label} severity" if limit else "No failure threshold set"
+    if limit is None:
+        return "No failure threshold set"
+    return f"Nothing at or above {limit.label} severity"
 
 
 def build_view(report: Report) -> View:

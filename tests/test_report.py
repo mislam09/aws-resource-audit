@@ -19,6 +19,7 @@ from aws_resource_audit.report.document import render_json
 from aws_resource_audit.report.html import render_html
 from aws_resource_audit.report.markdown import render_markdown
 from aws_resource_audit.report.terminal import render_terminal
+from aws_resource_audit.report.view import build_view
 from aws_resource_audit.terraform.state import StateResource
 
 ROOT = Path(__file__).parent.parent
@@ -66,6 +67,20 @@ def test_nothing_found_and_could_not_look_have_different_outcomes():
 )
 def test_threshold_decides_the_outcome(fail_on, outcome):
     assert report(volume(), config=Config(fail_on=fail_on)).outcome is outcome
+
+
+@pytest.mark.parametrize(
+    ("fail_on", "found", "empty"),
+    [
+        (Severity.INFO, "2 items at or above info severity", "Nothing at or above info severity"),
+        (Severity.HIGH, "Nothing at or above high severity", "Nothing at or above high severity"),
+        (None, "No failure threshold set", "No failure threshold set"),
+    ],
+)
+def test_the_first_line_names_the_threshold(fail_on, found, empty):
+    config = Config(fail_on=fail_on)
+    assert build_view(report(volume(), volume(id_="vol-2"), config=config)).headline == found
+    assert build_view(report(config=config)).headline == empty
 
 
 def test_reaching_the_threshold_outranks_being_incomplete():
