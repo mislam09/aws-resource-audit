@@ -32,7 +32,8 @@ jobs:
           restore-keys: aws-audit-
 
       # Optional. Write the state outside the workspace's output folder, and never upload it:
-      # state files hold secrets.
+      # state files hold secrets. The role also needs read access to the state's backend, which the
+      # audit's own policy does not include.
       #
       # - uses: hashicorp/setup-terraform@v4
       # - run: |

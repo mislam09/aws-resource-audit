@@ -45,13 +45,23 @@ current baseline, pass that one again. The run could not read something that may
 change to something the baseline lacks cannot be seen. Snapshots list your infrastructure, so store
 them as carefully as you would any internal document.
 
+To compare with Terraform as well, write the state to a file and add
+`--terraform-state state.json`. The file holds secrets, so delete it afterwards:
+
+```sh
+terraform show -json > state.json   # or: tofu show -json
+```
+
 To install the command, run `uv tool install .` in the clone. To use a container instead:
 
 ```sh
 docker build -t aws-resource-audit .
 docker run --rm -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \
-  aws-resource-audit audit --region us-east-1
+  --user "$(id -u):$(id -g)" -v "$PWD:/work" \
+  aws-resource-audit audit --region us-east-1 -o audit
 ```
+
+The container reads and writes files in the current folder, as your user.
 
 ## Commands
 
