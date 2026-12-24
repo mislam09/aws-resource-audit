@@ -145,6 +145,8 @@ LOGS = resource("s3/bucket", "logs")
         ),
         # Once it can be read, the new bucket is reported with whatever is risky about it.
         (snapshot(), snapshot(replace(LOGS, unknown=("public_access_block",))), True),
+        # Without its region, nothing says yet that it belongs to this audit.
+        (snapshot(), snapshot(replace(LOGS, region="unknown", unknown=("region",))), True),
         # The older one does not hold it either.
         (snapshot(broken={VOLUME: Status.FAILED}), snapshot(broken={VOLUME: Status.FAILED}), False),
         (
@@ -160,6 +162,11 @@ LOGS = resource("s3/bucket", "logs")
         (
             snapshot(broken={("s3/bucket", "global"): Status.FAILED}),
             snapshot(replace(LOGS, unknown=("public_access_block",))),
+            False,
+        ),
+        (
+            snapshot(broken={("s3/bucket", "global"): Status.FAILED}),
+            snapshot(replace(LOGS, region="unknown", unknown=("region",))),
             False,
         ),
         # Tags do not matter to how a new resource is reported.

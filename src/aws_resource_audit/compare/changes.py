@@ -226,9 +226,11 @@ def _shows_more(before: Snapshot, after: Snapshot) -> bool:
     for resource in after.resources:
         old = known.pop(resource.arn, None)
         unread = set(resource.unknown)
+        # A bucket whose region could not be read may be in any that the baseline covers.
+        regions = before.regions if "region" in unread else (resource.region,)
         if old is not None:
             unread -= set(old.unknown)
-        elif before.status_of(resource.type, resource.region) is Status.COMPLETE:
+        elif any(before.status_of(resource.type, r) is Status.COMPLETE for r in regions):
             # It is reported as new, together with its risky settings once those can be read.
             unread.discard("tags")
         else:

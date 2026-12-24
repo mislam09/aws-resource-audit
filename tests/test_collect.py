@@ -19,8 +19,9 @@ from aws_resource_audit import snapshot as snapshots
 from aws_resource_audit.aws import collect as collect_module
 from aws_resource_audit.aws.collect import RESOURCE_TYPES, collect
 from aws_resource_audit.aws.session import Clients, Identity, gap_from
+from aws_resource_audit.compare.changes import compare
 from aws_resource_audit.errors import AccessError
-from aws_resource_audit.model import Manager, Snapshot, Status
+from aws_resource_audit.model import Manager, Severity, Snapshot, Status
 
 EAST, WEST = "us-east-1", "us-west-2"
 
@@ -297,6 +298,20 @@ def test_a_bucket_whose_region_could_not_be_read_is_kept(aws):
     clients = FaultyClients({("GetBucketLocation", EAST): always(403, "AccessDenied")})
     snapshot = collect(clients, [EAST], ["s3/bucket"])
     assert [(b.region, b.unknown) for b in snapshot.resources] == [("unknown", ("region",))]
+
+
+def test_a_new_bucket_is_reported_once_its_region_can_be_read(aws):
+    baseline = collect(Clients(), [EAST], ["s3/bucket"])
+    boto3.client("s3").create_bucket(Bucket="assets")
+    clients = FaultyClients({("GetBucketLocation", EAST): always(403, "AccessDenied")})
+    unread = compare(baseline, collect(clients, [EAST], ["s3/bucket"]))
+    assert (unread.changes, unread.keep_baseline) == ([], True)
+
+    read = compare(baseline, collect(Clients(), [EAST], ["s3/bucket"]))
+    assert [(c.rule, c.severity, c.subject.id) for c in read.changes] == [
+        ("resource-added", Severity.HIGH, "assets")
+    ]
+    assert not read.keep_baseline
 
 
 def test_unreadable_tags_are_marked_unknown_not_empty(aws):
