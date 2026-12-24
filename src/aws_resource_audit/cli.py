@@ -102,7 +102,11 @@ def _parser() -> argparse.ArgumentParser:
                 "--snapshot", type=Path, metavar="FILE", help="audit this snapshot, not AWS"
             )
             sub.add_argument(
-                "--baseline", type=Path, metavar="FILE", help="earlier snapshot to compare with"
+                "--baseline",
+                type=Path,
+                metavar="FILE",
+                help="earlier snapshot to compare with; not the snapshot.json in --output-dir, "
+                "which this run replaces",
             )
             sub.add_argument(
                 "--terraform-state",
@@ -163,6 +167,17 @@ def _collect(arguments: argparse.Namespace, config: Config) -> Snapshot:
         show("")
 
 
+def _keep_baseline(baseline: Path | None, directory: Path | None) -> None:
+    """Refuse to replace the baseline. The report may say to use it again next time."""
+    if baseline and directory:
+        target = directory / "snapshot.json"
+        if baseline.exists() and target.exists() and baseline.samefile(target):
+            raise ConfigError(
+                f"{baseline} is where this run writes its own snapshot. "
+                "Copy it to another folder first"
+            )
+
+
 def _write_reports(report: Report, directory: Path) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     for name, render in (
@@ -201,6 +216,7 @@ def _publish(report: Report, arguments: argparse.Namespace) -> int:
 
 
 def _run_audit(arguments: argparse.Namespace) -> int:
+    _keep_baseline(arguments.baseline, arguments.output_dir)
     config = _load_config(arguments)
     # Read the input files first: a mistyped path should not cost a full pass over AWS.
     baseline = snapshots.read(arguments.baseline) if arguments.baseline else None
@@ -229,6 +245,7 @@ def _run_snapshot(arguments: argparse.Namespace) -> int:
 
 
 def _run_diff(arguments: argparse.Namespace) -> int:
+    _keep_baseline(arguments.before, arguments.output_dir)
     before, after = snapshots.read(arguments.before), snapshots.read(arguments.after)
     today = datetime.now(UTC).date()
     config = _load_config(arguments)

@@ -218,6 +218,23 @@ def test_a_crash_is_not_mistaken_for_findings(monkeypatch, capsys):
     assert "ZeroDivisionError" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("command", ["audit", "diff"])
+def test_the_baseline_is_not_replaced(command, tmp_path, capsys):
+    """The report may say to keep the baseline, and by then it would be gone."""
+    baseline, current = tmp_path / "snapshot.json", str(DEMO / "current.json")
+    baseline.write_bytes((DEMO / "baseline.json").read_bytes())
+    # Written differently, but the same file.
+    same = str(tmp_path / ".." / tmp_path.name / "snapshot.json")
+    arguments = {
+        "audit": ["audit", "--snapshot", current, "--baseline", same],
+        "diff": ["diff", same, current],
+    }[command]
+    assert main([*arguments, "--output-dir", str(tmp_path)]) == 2
+    assert "Copy it to another folder first" in capsys.readouterr().err
+    assert baseline.read_bytes() == (DEMO / "baseline.json").read_bytes()
+    assert main([*arguments, "--output-dir", str(tmp_path / "next")]) == 1
+
+
 def test_an_unwritable_output_folder_is_a_usage_error(tmp_path, capsys):
     (tmp_path / "file").touch()
     assert main(demo("--output-dir", str(tmp_path / "file" / "out"))) == 2

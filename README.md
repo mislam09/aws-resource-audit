@@ -38,11 +38,12 @@ For your own account, use any credentials that boto3 finds, ideally a role with 
 uv run aws-resource-audit audit --profile audit --region us-east-1 --region eu-west-1 -o audit
 ```
 
-`-o` writes `report.html`, `report.md`, `report.json` and `snapshot.json`. Keep the snapshot and pass
-it as `--baseline` next time to see what changed. If the report says to keep the current baseline, pass
-that one again. The run could not read something that may have changed, and a change to something the
-baseline lacks cannot be seen. Snapshots list your infrastructure, so store them as carefully as you
-would any internal document.
+`-o` writes `report.html`, `report.md`, `report.json` and `snapshot.json`. To see what changed next
+time, copy the snapshot to another folder and pass the copy as `--baseline`. Each run replaces the
+snapshot in its output folder, so a baseline in that place is refused. If the report says to keep the
+current baseline, pass that one again. The run could not read something that may have changed, and a
+change to something the baseline lacks cannot be seen. Snapshots list your infrastructure, so store
+them as carefully as you would any internal document.
 
 To install the command, run `uv tool install .` in the clone. To use a container instead:
 
