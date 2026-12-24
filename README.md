@@ -130,7 +130,7 @@ steps:
     with:
       role-to-assume: arn:aws:iam::111122223333:role/aws-resource-audit
       aws-region: us-east-1
-  - uses: mislam09/aws-resource-audit@v0.3.0
+  - uses: mislam09/aws-resource-audit@v0.3.1
     with:
       config: aws-audit.yml
       fail-on: high

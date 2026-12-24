@@ -1,6 +1,6 @@
 [project]
 name = "aws-resource-audit"
-version = "0.3.0"
+version = "0.3.1"
 description = "Read-only audit of AWS accounts: untagged, unused and orphaned resources, changes between snapshots, and drift from Terraform state."
 readme = "README.md"
 requires-python = ">=3.12"
