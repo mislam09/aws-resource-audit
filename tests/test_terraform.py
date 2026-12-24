@@ -457,6 +457,35 @@ def test_region_is_inferred_when_the_rest_of_the_state_agrees():
     assert [(i.rule, i.subject.id) for i in items] == [("drift-missing", "nat-1")]
 
 
+def test_a_gateway_in_a_second_region_is_not_called_missing():
+    """Of the types that are compared, only the volume says where it is."""
+    vpc = managed("aws_vpc", id="vpc-1", arn=f"arn:aws:ec2:eu-west-1:{ACCOUNT}:vpc/vpc-1")
+    gateway = managed("aws_nat_gateway", id="nat-1")
+    regions = (REGION, "eu-west-1")
+    deployed = resource("ec2/nat-gateway", "nat-1", region="eu-west-1")
+    result = drift([volume_state(), vpc, gateway], volume(), deployed, regions=regions)
+    assert (result.items, result.not_compared, result.in_sync) == ([], [], 2)
+    # Not deployed, and nothing tells which region was meant.
+    result = drift([volume_state(), vpc, gateway], volume(), regions=regions)
+    assert result.items == []
+    assert "does not record its region" in result.not_compared[0].reason
+
+
+def test_an_assigned_id_is_enough_when_the_region_was_guessed_wrong():
+    gateway = managed("aws_nat_gateway", id="nat-1")
+    deployed = resource("ec2/nat-gateway", "nat-1", region="eu-west-1")
+    result = drift([volume_state(), gateway], volume(), deployed, regions=(REGION, "eu-west-1"))
+    assert (result.items, result.in_sync) == ([], 2)
+
+
+def test_a_function_of_the_same_name_in_another_region_is_a_different_one():
+    arn = f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:resize"
+    state = managed("aws_lambda_function", function_name="resize", arn=arn)
+    deployed = resource("lambda/function", "resize", region="eu-west-1")
+    result = drift([state], deployed, regions=(REGION, "eu-west-1"))
+    assert [i.rule for i in result.items] == ["drift-missing", "drift-unmanaged"]
+
+
 def test_unmanaged_resources_exclude_what_someone_else_controls():
     owned_disk = resource("ec2/volume", "vol-root", observed={"attached_to": ["i-1"]})
     stray_disk = resource("ec2/volume", "vol-stray", observed={"attached_to": ["i-1"]})

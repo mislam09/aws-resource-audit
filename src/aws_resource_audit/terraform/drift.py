@@ -15,6 +15,9 @@ from aws_resource_audit.terraform.state import StateResource
 
 REDACTED = "(sensitive)"
 
+# Their ID is a name, so it needs the region too. AWS assigns the other IDs and never repeats one.
+_KNOWN_BY_NAME = {"lambda/function", "logs/log-group", "rds/db-instance", "s3/bucket"}
+
 
 @dataclass(frozen=True)
 class DriftItem:
@@ -114,6 +117,7 @@ def detect(state: list[StateResource], snapshot: Snapshot) -> Drift:
         # buckets are the only type whose region can be unread.
         if (
             actual
+            and expected.type in _KNOWN_BY_NAME
             and expected.region
             and actual.region != expected.region
             and "region" not in actual.unknown

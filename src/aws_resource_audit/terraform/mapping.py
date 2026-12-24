@@ -469,19 +469,22 @@ def translate(state: list[StateResource]) -> Translation:
                 _refine_database(expected, resource.values)
     _add_rules(groups, rules)
     _add_bucket_settings([e for e in found if e.type == "s3/bucket"], settings)
-    _fill_regions(found)
+    _fill_regions(found, state)
     owned = {id_ for expected in found for id_ in expected.owns}
     known = {str(r.values.get(key)) for r in state for key in ("id", "arn")}
     assigned = {id_ for id_ in known if _ASSIGNED_ID.fullmatch(id_)}
     return Translation(found, dict(sorted(unsupported.items())), frozenset(owned | assigned))
 
 
-def _fill_regions(found: list[Expected]) -> None:
+def _fill_regions(found: list[Expected], state: list[StateResource]) -> None:
     """Some types, NAT gateways among them, record no region before provider 6.
 
     When the rest of the state is all in one region, so are they.
     """
     regions = {e.region for e in found if e.region}
+    # Types that are not compared, such as a VPC, can still show that a second region is in use.
+    arns = (str(r.values.get("arn") or "").split(":") for r in state if r.type.startswith("aws_"))
+    regions |= {parts[3] for parts in arns if len(parts) > 5 and parts[3]}
     if len(regions) == 1:
         (only,) = regions
         for expected in found:
