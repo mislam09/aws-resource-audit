@@ -255,6 +255,14 @@ def test_unread_tags_leave_open_whether_a_new_or_missing_resource_is_churn():
     assert change.title == "Changed port"
 
 
+def test_a_launch_template_is_not_said_to_have_tags_that_could_not_be_read():
+    """The audit never asks for them, so nothing went wrong."""
+    template = resource("ec2/launch-template", "lt-1", unknown=("tags",))
+    for before, after, title in (([], [template], "Added"), ([template], [], "Removed")):
+        (change,) = diff(before, after).changes
+        assert change.title == title
+
+
 def test_a_change_to_an_autoscaling_instance_is_still_reported():
     group = Manager("auto-scaling-group", "web")
     before = resource("ec2/instance", "i-1", managed_by=group, config={"imds_tokens": "required"})
