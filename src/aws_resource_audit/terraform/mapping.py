@@ -432,6 +432,9 @@ class Translation:
     expected: list[Expected]
     # AWS resource types in the state that are not compared, with how many there are.
     unsupported: dict[str, int]
+    # Rules and bucket settings whose group or bucket is not in the state. They are compared as part
+    # of it, so without it they are not compared at all.
+    detached: list[StateResource]
     # ARNs and AWS-assigned IDs of everything in the state, compared or not.
     managed: frozenset[str]
 
@@ -467,13 +470,21 @@ def translate(state: list[StateResource]) -> Translation:
                 expected.config.pop("scheme", None)
             elif resource.type == "aws_db_instance":
                 _refine_database(expected, resource.values)
+    buckets = [e for e in found if e.type == "s3/bucket"]
     _add_rules(groups, rules)
-    _add_bucket_settings([e for e in found if e.type == "s3/bucket"], settings)
+    _add_bucket_settings(buckets, settings)
+    group_ids, bucket_names = {group.id for group, _ in groups}, {b.id for b in buckets}
+    detached = [
+        *(r for r in rules if r.values["security_group_id"] not in group_ids),
+        *(r for r in settings if r.values.get("bucket") not in bucket_names),
+    ]
     _fill_regions(found, state)
     owned = {id_ for expected in found for id_ in expected.owns}
     known = {str(r.values.get(key)) for r in state for key in ("id", "arn")}
     assigned = {id_ for id_ in known if _ASSIGNED_ID.fullmatch(id_)}
-    return Translation(found, dict(sorted(unsupported.items())), frozenset(owned | assigned))
+    return Translation(
+        found, dict(sorted(unsupported.items())), detached, frozenset(owned | assigned)
+    )
 
 
 def _fill_regions(found: list[Expected], state: list[StateResource]) -> None:

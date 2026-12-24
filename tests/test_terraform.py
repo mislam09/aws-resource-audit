@@ -11,6 +11,7 @@ from aws_resource_audit.errors import AuditError
 from aws_resource_audit.model import Manager, Resource, Severity, Snapshot, Status
 from aws_resource_audit.normalise import rule
 from aws_resource_audit.terraform.drift import REDACTED, Drift, detect
+from aws_resource_audit.terraform.mapping import translate
 from aws_resource_audit.terraform.state import StateResource, read_state
 
 ARN = f"arn:aws:ec2:{REGION}:{ACCOUNT}"
@@ -136,6 +137,23 @@ def test_standalone_ingress_does_not_hide_inline_egress():
     )
     (item,) = drift([state, declared], deployed).items
     assert {d.path for d in item.details} == {"egress"}
+
+
+def test_rules_and_settings_without_their_parent_are_named_as_not_compared():
+    rule_ = standalone(ip_protocol="tcp", from_port=22, to_port=22, cidr_ipv4="10.0.0.0/8")
+    old_rule = managed(
+        "aws_security_group_rule", security_group_id="sg-1", type="egress", **inline("-1", 0, 0)
+    )
+    block = managed("aws_s3_bucket_public_access_block", bucket="b", block_public_acls=True)
+    result = drift([rule_, old_rule, block])
+    assert (result.items, result.expected) == ([], 0)
+    assert [n.reason for n in result.not_compared] == [
+        f"{rule_.address}: its security group is in none of the given states",
+        f"{old_rule.address}: its security group is in none of the given states",
+        f"{block.address}: its bucket is in none of the given states",
+    ]
+    bucket = managed("aws_s3_bucket", bucket="b", arn="arn:aws:s3:::b", bucket_region=REGION)
+    assert translate([group_state(), rule_, old_rule, bucket, block]).detached == []
 
 
 def test_the_default_group_can_be_managed():

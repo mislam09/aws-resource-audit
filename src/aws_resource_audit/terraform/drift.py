@@ -110,6 +110,10 @@ def detect(state: list[StateResource], snapshot: Snapshot) -> Drift:
     deployed = {(r.type, r.id): r for r in snapshot.resources}
     result = Drift(expected=len(translation.expected), unsupported=translation.unsupported)
     managed = set(translation.managed)
+    for part in translation.detached:
+        parent = "bucket" if part.type.startswith("aws_s3_") else "security group"
+        reason = f"{part.address}: its {parent} is in none of the given states"
+        result.not_compared.append(NotEvaluated("terraform", "unknown", reason))
 
     for expected in translation.expected:
         actual = deployed.get((expected.type, expected.id))

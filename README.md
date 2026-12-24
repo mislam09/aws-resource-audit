@@ -103,7 +103,9 @@ Drift is compared for `aws_instance`, `aws_ebs_volume`, `aws_eip`, `aws_network_
 `aws_nat_gateway`, `aws_security_group` and its three kinds of rule resource,
 `aws_default_security_group`, `aws_lb`, `aws_lb_target_group`, `aws_db_instance`,
 `aws_lambda_function`, `aws_s3_bucket` and its versioning, encryption and public access resources,
-and `aws_cloudwatch_log_group`. Other types in the state are counted and named in the report.
+and `aws_cloudwatch_log_group`. Other types in the state are counted and named in the report. A rule or
+bucket setting is compared as part of its group or bucket. If that is in none of the given states, the
+report lists the rule or setting as not checked.
 
 ## In a GitHub workflow
 
