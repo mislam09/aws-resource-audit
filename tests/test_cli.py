@@ -10,6 +10,7 @@ from pathlib import Path
 
 import boto3
 import pytest
+from freezegun import freeze_time
 
 from aws_resource_audit.cli import main
 
@@ -112,6 +113,26 @@ def test_live_audit_writes_every_report(aws, tmp_path, capsys):
         "report.md",
         "snapshot.json",
     }
+
+
+def test_a_database_recreated_under_its_old_name_is_reported(aws, tmp_path, capsys):
+    client = boto3.client("rds")
+    paths = [str(tmp_path / name) for name in ("before.json", "after.json")]
+    # moto takes the creation date from the clock.
+    for path, day in zip(paths, ("2026-05-01", "2026-05-02"), strict=True):
+        with freeze_time(day):
+            client.create_db_instance(
+                DBInstanceIdentifier="orders",
+                DBInstanceClass="db.t3.micro",
+                Engine="postgres",
+                AllocatedStorage=20,
+            )
+            assert main(["snapshot", "--region", "us-east-1", path]) == 0
+            client.delete_db_instance(DBInstanceIdentifier="orders", SkipFinalSnapshot=True)
+    capsys.readouterr()
+    code, body = run_json(capsys, "diff", *paths)
+    (change,) = body["changes"]["items"]
+    assert (code, change["rule"], change["severity"]) == (1, "resource-replaced", "high")
 
 
 def incomplete_snapshot(tmp_path: Path) -> str:

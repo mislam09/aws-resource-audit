@@ -29,6 +29,10 @@ _REMOVAL = {
 }
 _HOLDS_DATA = {"ec2/volume", "ec2/snapshot"}
 
+# Their ARN holds only a name, so one that is deleted and created again keeps it. The creation date
+# of a bucket is no help here, because it can also move when the bucket is edited.
+_KNOWN_BY_NAME = {"elb/classic-load-balancer", "logs/log-group", "rds/db-instance"}
+
 # States that last. RDS also reports passing ones, such as "backing-up".
 _LASTING_STATES = {"running", "stopped", "available"}
 
@@ -106,6 +110,11 @@ def _modified(before: Resource, after: Resource) -> list[Difference]:
     return differences(after.type, _comparable(before), _comparable(after), skip)
 
 
+def _recreated(before: Resource, after: Resource) -> bool:
+    old, new = before.observed.get("created_at"), after.observed.get("created_at")
+    return after.type in _KNOWN_BY_NAME and None not in (old, new) and old != new
+
+
 def changed_fields(details: list[Difference]) -> str:
     # dict.fromkeys keeps the order of severity while removing repeats.
     names = list(dict.fromkeys(d.path.split("[")[0] for d in details))
@@ -161,7 +170,14 @@ def compare(before: Snapshot, after: Snapshot) -> Comparison:
 
     for arn in old.keys() & new.keys():
         details = _modified(old[arn], new[arn])
-        if details:
+        if _recreated(old[arn], new[arn]):
+            # What the old one held is gone, just as if it had only been removed.
+            severity = removal_severity(new[arn].type)
+            title = (
+                f"Replaced by a new one of the same name, created {new[arn].observed['created_at']}"
+            )
+            result.changes.append(_change("resource-replaced", severity, new[arn], title, details))
+        elif details:
             title = f"Changed {changed_fields(details)}"
             result.changes.append(
                 _change("resource-changed", Severity.INFO, new[arn], title, details)

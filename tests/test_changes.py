@@ -354,6 +354,27 @@ def test_a_resource_recreated_under_the_same_name_is_one_change():
     assert [d.path for d in change.details] == ["instance_type"]
 
 
+@pytest.mark.parametrize(
+    ("type_", "severity"),
+    [
+        ("rds/db-instance", Severity.HIGH),
+        ("elb/classic-load-balancer", Severity.MEDIUM),
+        ("logs/log-group", Severity.LOW),
+        ("s3/bucket", None),
+    ],
+)
+def test_a_resource_recreated_under_the_same_arn_is_as_bad_as_a_removed_one(type_, severity):
+    """Its settings can be equal, and its data is still gone."""
+    before = resource(type_, "orders", observed={"created_at": "2026-05-01T00:00:00Z"})
+    after = replace(before, observed={"created_at": "2026-05-30T00:00:00Z"})
+    changes = diff([before], [after]).changes
+    expected = [] if severity is None else [("resource-replaced", severity)]
+    assert [(c.rule, c.severity) for c in changes] == expected
+    # A database that is still being created has no date yet.
+    unknown = replace(before, observed={"created_at": None})
+    assert diff([unknown], [after]).changes == []
+
+
 def test_ambiguous_names_are_not_paired_as_replacements():
     before = [resource("ec2/instance", f"i-{n}", name="worker") for n in (1, 2)]
     after = [resource("ec2/instance", "i-3", name="worker")]

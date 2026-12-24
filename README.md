@@ -177,6 +177,8 @@ environment variables only the names are kept.
   account.
 - A changed value of a Lambda environment variable is not detected. Bucket policies, bucket ACLs and
   IAM policies are not read, so a change that makes a bucket public through them is not reported.
+- A function or bucket that was deleted and created again under the same name, with the same settings,
+  is not reported as a change. AWS gives a function no creation date, and a bucket's is not reliable.
 - The account-level S3 public access block is not read. While it is on, a bucket that loses its own
   block is not exposed, and the change is still ranked high.
 - If the audit loses access to something the baseline holds, or cannot read all settings of a new
