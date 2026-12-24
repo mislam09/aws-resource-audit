@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from datetime import timedelta
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -216,6 +217,31 @@ def test_a_database_that_is_backing_up_has_not_changed():
     assert diff([before], [after]).changes == []
     after.observed["state"] = "stopped"
     assert len(diff([before], [after]).changes) == 1
+
+
+@pytest.mark.parametrize(
+    ("type_", "states", "severities"),
+    [
+        # Each state is compared with the one before it, as if a run had seen every one.
+        ("ec2/instance", ["running", "stopping", "stopped"], [Severity.LOW, None]),
+        ("ec2/instance", ["stopped", "pending", "running"], [Severity.LOW, None]),
+        ("rds/db-instance", ["available", "stopping", "stopped"], [Severity.LOW, None]),
+        ("rds/db-instance", ["stopped", "starting", "available"], [Severity.LOW, None]),
+        ("rds/db-instance", ["available", "failed", "failed"], [Severity.HIGH, None]),
+        (
+            "rds/db-instance",
+            ["modifying", "storage-full", "available"],
+            [Severity.HIGH, Severity.LOW],
+        ),
+        ("rds/db-instance", ["available", "inaccessible-encryption-credentials"], [Severity.HIGH]),
+        ("rds/db-instance", ["available", "incompatible-restore"], [Severity.HIGH]),
+        ("rds/db-instance", ["creating", "backing-up", "upgrading"], [None, None]),
+    ],
+)
+def test_a_new_state_is_reported_once_even_if_first_seen_on_the_way(type_, states, severities):
+    seen = [resource(type_, "x", observed={"state": state}) for state in states]
+    found = [diff([a], [b]).changes for a, b in pairwise(seen)]
+    assert [changes[0].severity if changes else None for changes in found] == severities
 
 
 def test_autoscaling_replacements_are_counted_not_listed():

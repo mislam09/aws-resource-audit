@@ -129,6 +129,13 @@ def _rate_backups(before: Any, after: Any) -> Rating:
     return Rating(Severity.LOW)
 
 
+def _rate_database_state(_: Any, after: Any) -> Rating:
+    broken = ("failed", "inaccessible-", "incompatible-", "restore-error", "storage-full")
+    if str(after).startswith(broken):
+        return Rating(Severity.HIGH, "the database needs attention")
+    return Rating(Severity.LOW)
+
+
 def _rate_routes(_: Any, after: Any) -> Rating:
     for route in after or []:
         if route["target"].startswith("igw-") and _is_internet(route["destination"]):
@@ -165,6 +172,7 @@ _BY_FIELD: dict[tuple[str, str], _Rater] = {
         False, Severity.MEDIUM, "no standby to fail over to", risky=False
     ),
     ("rds/db-instance", "publicly_accessible"): _when(True, Severity.HIGH, "has a public address"),
+    ("rds/db-instance", "state"): _rate_database_state,
     ("rds/db-instance", "storage_encrypted"): _when(
         False, Severity.HIGH, "storage is not encrypted"
     ),

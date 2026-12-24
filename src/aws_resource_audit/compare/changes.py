@@ -33,8 +33,35 @@ _HOLDS_DATA = {"ec2/volume", "ec2/snapshot"}
 # of a bucket is no help here, because it can also move when the bucket is edited.
 _KNOWN_BY_NAME = {"elb/classic-load-balancer", "logs/log-group", "rds/db-instance"}
 
-# States that last. RDS also reports passing ones, such as "backing-up".
-_LASTING_STATES = {"running", "stopped", "available"}
+# States that pass, and the one they lead to. Any other state is compared as it is.
+_PASSING_STATES = {
+    "ec2/instance": {"pending": "running", "stopping": "stopped"},
+    "rds/db-instance": {
+        "stopping": "stopped",
+        **dict.fromkeys(
+            (
+                "backing-up",
+                "configuring-enhanced-monitoring",
+                "configuring-iam-database-auth",
+                "configuring-log-exports",
+                "converting-to-vpc",
+                "creating",
+                "maintenance",
+                "modifying",
+                "moving-to-vpc",
+                "rebooting",
+                "renaming",
+                "resetting-master-credentials",
+                "starting",
+                "storage-config-upgrade",
+                "storage-initialization",
+                "storage-optimization",
+                "upgrading",
+            ),
+            "available",
+        ),
+    },
+}
 
 
 @dataclass(frozen=True)
@@ -102,10 +129,15 @@ def _comparable(resource: Resource) -> dict[str, Any]:
     return {**resource.config, **_observed(resource), "tags": user_tags(resource.tags)}
 
 
+def _lasting_state(resource: Resource) -> Any:
+    state: Any = resource.observed.get("state")
+    return _PASSING_STATES.get(resource.type, {}).get(state, state)
+
+
 def _modified(before: Resource, after: Resource) -> list[Difference]:
     skip = {*before.unknown, *after.unknown}
-    states = {before.observed.get("state"), after.observed.get("state")}
-    if not states <= _LASTING_STATES:
+    old, new = _lasting_state(before), _lasting_state(after)
+    if old == new or None in (old, new):
         skip.add("state")
     return differences(after.type, _comparable(before), _comparable(after), skip)
 
