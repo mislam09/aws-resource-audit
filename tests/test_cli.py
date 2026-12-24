@@ -167,6 +167,8 @@ def test_incomplete_audit_has_its_own_exit_code(tmp_path, capsys):
     [
         (["audit", "--snapshot", "/nonexistent.json"], "cannot read snapshot"),
         (["audit", "--config", "/nonexistent.yml"], "cannot read"),
+        (demo("--region", "us-east-1"), "not with --snapshot"),
+        (demo("--profile", "audit"), "not with --snapshot"),
         (["audit", "--region", "mars"], "not a region name"),
         (["audit", "--region", "us-east-1", "--fail-on", "severe"], "unknown severity"),
         (["audit", "--region", "us-east-1", "--profile", "nope"], "could not be found"),

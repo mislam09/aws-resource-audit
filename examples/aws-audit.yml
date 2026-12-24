@@ -1,7 +1,7 @@
 # Every setting is optional. An unknown key is an error.
 
+# These two apply when AWS is read. A saved snapshot is always audited in full.
 regions: [us-east-1, eu-west-1] # or: all
-
 # Types to leave out. Checks that depend on them are reported as not checked.
 exclude_types: [ec2/image]
 

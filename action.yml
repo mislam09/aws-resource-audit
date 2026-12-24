@@ -8,7 +8,9 @@ inputs:
   config:
     description: Path to the YAML configuration, relative to the workspace.
   regions:
-    description: Regions to read, separated by spaces or lines, or "all". Overrides the configuration.
+    description: >-
+      Regions to read, separated by spaces or lines, or "all". Overrides the configuration. Not
+      together with snapshot.
   snapshot:
     description: Audit this saved snapshot instead of AWS.
   baseline:

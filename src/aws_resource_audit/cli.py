@@ -99,7 +99,11 @@ def _parser() -> argparse.ArgumentParser:
         )
         if name == "audit":
             sub.add_argument(
-                "--snapshot", type=Path, metavar="FILE", help="audit this snapshot, not AWS"
+                "--snapshot",
+                type=Path,
+                metavar="FILE",
+                help="audit all of this snapshot, not AWS; 'regions' and 'exclude_types' in the "
+                "configuration do not apply",
             )
             sub.add_argument(
                 "--baseline",
@@ -217,6 +221,8 @@ def _publish(report: Report, arguments: argparse.Namespace) -> int:
 
 def _run_audit(arguments: argparse.Namespace) -> int:
     _keep_baseline(arguments.baseline, arguments.output_dir)
+    if arguments.snapshot and (arguments.region or arguments.profile):
+        raise ConfigError("--region and --profile are for reading AWS, so not with --snapshot")
     config = _load_config(arguments)
     # Read the input files first: a mistyped path should not cost a full pass over AWS.
     baseline = snapshots.read(arguments.baseline) if arguments.baseline else None
