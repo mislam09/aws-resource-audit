@@ -144,7 +144,10 @@ def _modified(before: Resource, after: Resource) -> list[Difference]:
 
 def _recreated(before: Resource, after: Resource) -> bool:
     old, new = before.observed.get("created_at"), after.observed.get("created_at")
-    return after.type in _KNOWN_BY_NAME and None not in (old, new) and old != new
+    if after.type not in _KNOWN_BY_NAME or old is None:
+        return False
+    # A database has no date until it is up. By the next audit, nothing would show what happened.
+    return old != new if new else after.observed.get("state") == "creating"
 
 
 def changed_fields(details: list[Difference]) -> str:
@@ -205,9 +208,9 @@ def compare(before: Snapshot, after: Snapshot) -> Comparison:
         if _recreated(old[arn], new[arn]):
             # What the old one held is gone, just as if it had only been removed.
             severity = removal_severity(new[arn].type)
-            title = (
-                f"Replaced by a new one of the same name, created {new[arn].observed['created_at']}"
-            )
+            title = "Replaced by a new one of the same name"
+            if created := new[arn].observed.get("created_at"):
+                title += f", created {created}"
             result.changes.append(_change("resource-replaced", severity, new[arn], title, details))
         elif details:
             title = f"Changed {changed_fields(details)}"

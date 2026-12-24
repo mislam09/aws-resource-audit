@@ -396,9 +396,16 @@ def test_a_resource_recreated_under_the_same_arn_is_as_bad_as_a_removed_one(type
     changes = diff([before], [after]).changes
     expected = [] if severity is None else [("resource-replaced", severity)]
     assert [(c.rule, c.severity) for c in changes] == expected
-    # A database that is still being created has no date yet.
-    unknown = replace(before, observed={"created_at": None})
-    assert diff([unknown], [after]).changes == []
+
+
+def test_a_database_that_is_still_being_created_has_no_date_yet():
+    before = resource("rds/db-instance", "orders", observed={"created_at": "2026-05-01T00:00:00Z"})
+    creating = replace(before, observed={"created_at": None, "state": "creating"})
+    (change,) = diff([before], [creating]).changes
+    assert (change.rule, change.severity) == ("resource-replaced", Severity.HIGH)
+    assert change.title == "Replaced by a new one of the same name"
+    # Once it is up, that is not another replacement.
+    assert diff([creating], [before]).changes == []
 
 
 def test_ambiguous_names_are_not_paired_as_replacements():
